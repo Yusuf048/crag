@@ -1,0 +1,78 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+*.egg-info/
+dist/
+build/
+*.egg
+
+# Virtual Environments
+cragenv/
+venv/
+env/
+ENV/
+
+# Jupyter Notebook
+.ipynb_checkpoints
+*.ipynb
+
+# Vector Stores (large binary files)
+vector_store/
+vector_stores/
+*.db
+*.sqlite
+*.sqlite3
+chroma_*/
+
+# Large Dataset Files
+*.xml.bz2
+*.json.bz2
+*.tar.gz
+*.zip
+dev_*.json
+train_*.json
+enwiki-*.xml.bz2
+
+# Results and Logs
+results/
+comparison_results/
+comparison-res-*/
+*.csv
+*.log
+
+# System Files
+.DS_Store
+._.DS_Store
+**/.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Claude Code
+.claude/
+
+# Node modules (if any)
+node_modules/
+package-lock.json
+
+# Data folders with large files
+data/
+musique/data/
+musique/*.json
+
+# Environment variables
+.env
+.env.local
+
+# Temporary files
+*.tmp
+*.temp
+musique/

@@ -1,0 +1,49 @@
+python run_comparison.py --hotpotqa dev_500_recomp.json --max-questions 60 --max-articles 500 --use_compact --rear-top-k 20 --rear-top-n 15 --crag-top-k 20 --regular-top-k 20
+
+
+        for item in questions[:min(len(questions), self.max_articles)]:
+
+
+python run_comparison.py \
+  --hotpotqa hotpotqa_dev_fullwiki.json \
+  --max-questions 7405 \
+  --vector-store-name chroma_full_dev \
+  --output-dir ./results_full \
+  --rear-only \
+  --use_compact \
+  --rear-top-k 20 \
+  --rear-top-n 15
+
+  or
+
+python run_comparison.py \
+  --hotpotqa dev_500_recomp.json \
+  --max-questions 7405 \
+  --vector-store-name chroma_full_dev \
+  --output-dir ./results_full \
+  --rear-only \
+  --use_compact \
+  --rear-top-k 20 \
+  --rear-top-n 15
+
+python run_comparison.py \
+    --hotpotqa dev_500_recomp.json \
+    --max-questions 25 \
+    --vector-store-name chroma_full_7405q \
+    --output-dir ./results/hyde_only_50 \
+    --hyde-only --hyde-top-k 20
+
+python run_comparison.py \
+  --hotpotqa dev_500_recomp.json \
+  --max-questions 25 \
+  --vector-store-name chroma_full_7405q \
+  --output-dir ./results/crag_hyde_rear_rag_50 --rear-top-k 20 \
+  --rear-top-n 15 --crag-top-k 20 --regular-top-k 20 --hyde-top-k 20
+
+Musique:
+python run_comparison.py \
+  --hotpotqa dev_500_recomp.json \
+  --max-questions 25 \
+  --vector-store-name chroma_full_7405q \
+  --output-dir ./results/musique/hyde_only_25 \
+  --hyde-only --hyde-top-k 20

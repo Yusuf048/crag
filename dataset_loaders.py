@@ -133,11 +133,13 @@ class MuSiQueLoader(BaseDatasetLoader):
 
     def load(self, file_path: str, max_questions: int = 50) -> Tuple[List[Dict], List[Dict]]:
         """Load MuSiQue dataset."""
+        # MuSiQue uses JSONL format (one JSON object per line)
+        raw_questions = []
         with open(file_path, 'r', encoding='utf-8') as f:
-            data = json.load(f)
-
-        # MuSiQue is a JSON array
-        raw_questions = data[:max_questions]
+            for i, line in enumerate(f):
+                if i >= max_questions:
+                    break
+                raw_questions.append(json.loads(line.strip()))
 
         # Normalize to HotpotQA format
         questions = []

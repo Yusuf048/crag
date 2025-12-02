@@ -102,7 +102,7 @@ python run_comparison.py \
   --max-questions 5 \
   --vector-store-name chroma_musique_test \
   --output-dir ./results/musique_test_5 \
-  --force-recreate-vector-store
+  --force-recreate
 ```
 
 ### Small Test (25 questions)
@@ -115,7 +115,7 @@ python run_comparison.py \
   --max-questions 25 \
   --vector-store-name chroma_musique_25 \
   --output-dir ./results/musique_comparison_25 \
-  --force-recreate-vector-store
+  --force-recreate
 ```
 
 ### Medium Test (100 questions - Recommended)
@@ -128,7 +128,7 @@ python run_comparison.py \
   --max-questions 100 \
   --vector-store-name chroma_musique_100 \
   --output-dir ./results/musique_comparison_100 \
-  --force-recreate-vector-store
+  --force-recreate
 ```
 
 ### Test Specific Methods
@@ -143,7 +143,7 @@ python run_comparison.py \
   --vector-store-name chroma_musique_25 \
   --output-dir ./results/musique_hyde_test \
   --hyde-only \
-  --force-recreate-vector-store
+  --force-recreate
 ```
 
 **CRAG only:**
@@ -156,7 +156,7 @@ python run_comparison.py \
   --vector-store-name chroma_musique_25 \
   --output-dir ./results/musique_crag_test \
   --crag-only \
-  --force-recreate-vector-store
+  --force-recreate
 ```
 
 ## Auto-Detection
@@ -320,7 +320,7 @@ python run_comparison.py \
   --max-questions 25 \
   --vector-store-name chroma_musique_25 \
   --output-dir ./results/musique_test \
-  --force-recreate-vector-store
+  --force-recreate
 ```
 
 **Solution 2: Delete the corrupted vector store and create new one**
@@ -385,7 +385,7 @@ python run_comparison.py \
   --max-questions 10 \
   --vector-store-name chroma_musique_10 \
   --output-dir ./results/musique_small \
-  --force-recreate-vector-store
+  --force-recreate
 ```
 
 ### Issue: Slow performance

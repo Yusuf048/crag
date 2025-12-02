@@ -39,7 +39,7 @@ python run_comparison.py \
   --max-questions 25 \
   --vector-store-name chroma_musique_25 \
   --output-dir ./results/musique_test_25 \
-  --force-recreate-vector-store
+  --force-recreate
 ```
 
 ## Common Issues
@@ -57,7 +57,7 @@ python run_comparison.py \
   --max-questions 25 \
   --vector-store-name chroma_musique_25_NEW \
   --output-dir ./results/musique_test \
-  --force-recreate-vector-store
+  --force-recreate
 ```
 
 ### Issue: "ModuleNotFoundError"
@@ -108,7 +108,7 @@ python run_comparison.py \
   --max-questions 25 \
   --vector-store-name chroma_musique_25 \
   --output-dir ./results/musique_test_25 \
-  --force-recreate-vector-store
+  --force-recreate
 ```
 
 ## Quick Test (5 questions, HyDE only)
@@ -124,7 +124,7 @@ python run_comparison.py \
   --vector-store-name chroma_musique_5_test \
   --output-dir ./results/musique_quick_test \
   --hyde-only \
-  --force-recreate-vector-store
+  --force-recreate
 ```
 
 **Expected output:**
@@ -175,7 +175,7 @@ python run_comparison.py \
   --max-questions 25 \
   --vector-store-name chroma_musique_25 \
   --output-dir ./results/musique_test_25 \
-  --force-recreate-vector-store
+  --force-recreate
 
 # 4. Check results
 ls -lh results/musique_test_25/
@@ -234,7 +234,7 @@ If you see this, the dataset loader is working correctly and the issue is with t
      --max-questions 25 \
      --vector-store-name chroma_musique_25 \
      --output-dir ./results/musique_test_25 \
-     --force-recreate-vector-store
+     --force-recreate
    ```
 
 3. **Verify vector store size:**

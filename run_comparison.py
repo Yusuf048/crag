@@ -40,6 +40,11 @@ from cleanCode.rear_integration_module_optimized import add_optimized_compact_to
 from hyde_workflow import HyDEWorkflow
 from dataset_loaders import DatasetLoader
 
+# ============================================================================
+# NEW: Import RECOMP workflow
+# ============================================================================
+from recomp_workflow import RECOMPWorkflow
+
 
 class SimplifiedComparison:
     """Simplified comparison runner for REAR, CRAG, and Regular RAG."""
@@ -67,6 +72,11 @@ class SimplifiedComparison:
                  crag_only: bool = False,
                  regular_only: bool = False,
                  hyde_only: bool = False,
+                 # NEW: RECOMP parameters
+                 recomp_only: bool = False,
+                 recomp_top_k: int = 8,
+                 recomp_compressor: str = 'extractive',  # 'extractive', 'abstractive', or 'both'
+                 recomp_sentence_top_k: int = 5,
                  # NEW: Dataset specification
                  dataset_name: str = None):
         """
@@ -90,6 +100,10 @@ class SimplifiedComparison:
             crag_only: Run only CRAG method
             regular_only: Run only Regular RAG method
             hyde_only: Run only HyDE method (NEW)
+            recomp_only: Run only RECOMP method (NEW)
+            recomp_top_k: Default retrieval chunk count for RECOMP (NEW)
+            recomp_compressor: RECOMP compressor type - 'extractive', 'abstractive', or 'both' (NEW)
+            recomp_sentence_top_k: Number of sentences to keep in extractive compression (NEW)
             dataset_name: Dataset type ('hotpotqa', 'musique', '2wikimultihopqa') (NEW)
                          If None, will auto-detect from filename
         """
@@ -120,6 +134,11 @@ class SimplifiedComparison:
         self.regular_only = regular_only
         # NEW: HyDE method selection
         self.hyde_only = hyde_only
+        # NEW: RECOMP parameters
+        self.recomp_only = recomp_only
+        self.recomp_top_k = recomp_top_k
+        self.recomp_compressor = recomp_compressor
+        self.recomp_sentence_top_k = recomp_sentence_top_k
         # NEW: Dataset name and loader
         self.dataset_name = dataset_name
         self.dataset_loader = DatasetLoader()
@@ -141,6 +160,10 @@ class SimplifiedComparison:
         print(f"Regular RAG retrieval top_k: {self.regular_top_k} (modified)")
         # NEW: Show HyDE configuration
         print(f"HyDE retrieval top_k: {self.hyde_top_k} (NEW)")
+        # NEW: Show RECOMP configuration
+        print(f"RECOMP retrieval top_k: {self.recomp_top_k} (NEW)")
+        print(f"RECOMP compressor: {self.recomp_compressor} (NEW)")
+        print(f"RECOMP sentence top_k: {self.recomp_sentence_top_k} (NEW)")
         if self.dataset_name:
             print(f"Dataset type: {self.dataset_name} (NEW)")
 
@@ -292,12 +315,13 @@ class SimplifiedComparison:
         methods = {}
 
         # ========================================================================
-        # NEW: Determine which methods to initialize (including HyDE)
+        # NEW: Determine which methods to initialize (including HyDE and RECOMP)
         # ========================================================================
-        init_crag = not (self.rear_only or self.regular_only or self.hyde_only)
-        init_regular = not (self.rear_only or self.crag_only or self.hyde_only)
-        init_rear = not (self.crag_only or self.regular_only or self.hyde_only)
-        init_hyde = not (self.rear_only or self.crag_only or self.regular_only)  # NEW
+        init_crag = not (self.rear_only or self.regular_only or self.hyde_only or self.recomp_only)
+        init_regular = not (self.rear_only or self.crag_only or self.hyde_only or self.recomp_only)
+        init_rear = not (self.crag_only or self.regular_only or self.hyde_only or self.recomp_only)
+        init_hyde = not (self.rear_only or self.crag_only or self.regular_only or self.recomp_only)
+        init_recomp = not (self.rear_only or self.crag_only or self.regular_only or self.hyde_only)  # NEW
 
         # Initialize CRAG
         if not init_crag:
@@ -388,6 +412,31 @@ class SimplifiedComparison:
                 print(f"  ✗ HyDE initialization failed: {e}")
                 methods['HyDE'] = None
 
+        # ========================================================================
+        # NEW: Initialize RECOMP
+        # ========================================================================
+        if not init_recomp:
+            print("  - Skipping RECOMP (not selected)")
+            methods['RECOMP'] = None
+        else:
+            try:
+                methods['RECOMP'] = RECOMPWorkflow(
+                    vector_store=vectorstore,
+                    llm_model_name="openai/gpt-oss-20b",
+                    embed_model_name="text-embedding-nomic-embed-text-v1.5",
+                    api_base="http://127.0.0.1:1234/v1",
+                    retriever_top_k=self.recomp_top_k,
+                    compressor_type=self.recomp_compressor,
+                    sentence_top_k=self.recomp_sentence_top_k,
+                    enable_selective_augmentation=True,
+                    relevance_threshold=0.4,
+                    temperature=0.3
+                )
+                print(f"  ✓ RECOMP initialized (compressor: {self.recomp_compressor})")
+            except Exception as e:
+                print(f"  ✗ RECOMP initialization failed: {e}")
+                methods['RECOMP'] = None
+
         return methods
 
     def evaluate_question(self, question_data: Dict, method_name: str,
@@ -423,6 +472,12 @@ class SimplifiedComparison:
                 result = method_instance.query(
                     question,
                     top_k=self.hyde_top_k  # NEW: override HyDE retrieval depth
+                )
+            # NEW: Handle RECOMP queries
+            elif method_name == 'RECOMP':
+                result = method_instance.query(
+                    question,
+                    top_k=self.recomp_top_k  # NEW: override RECOMP retrieval depth
                 )
             else:
                 result = method_instance.query(question)
@@ -799,6 +854,33 @@ def main():
         action='store_true',
         help='Run only HyDE method (NEW)'
     )
+    # ============================================================================
+    # NEW: RECOMP arguments
+    # ============================================================================
+    parser.add_argument(
+        '--recomp-only',
+        action='store_true',
+        help='Run only RECOMP method (NEW)'
+    )
+    parser.add_argument(
+        '--recomp-top-k',
+        type=int,
+        default=8,
+        help='Number of documents RECOMP should retrieve at query time (NEW)'
+    )
+    parser.add_argument(
+        '--recomp-compressor',
+        type=str,
+        default='extractive',
+        choices=['extractive', 'abstractive', 'both'],
+        help='RECOMP compressor type (NEW). extractive=sentence selection, abstractive=summary generation, both=extractive then abstractive'
+    )
+    parser.add_argument(
+        '--recomp-sentence-top-k',
+        type=int,
+        default=5,
+        help='Number of sentences to keep in extractive compression (NEW)'
+    )
     parser.add_argument(
         '--dataset',
         type=str,
@@ -832,6 +914,11 @@ def main():
         crag_only=args.crag_only,
         regular_only=args.regular_only,
         hyde_only=args.hyde_only,  # NEW
+        # NEW: Add RECOMP parameters
+        recomp_only=args.recomp_only,
+        recomp_top_k=args.recomp_top_k,
+        recomp_compressor=args.recomp_compressor,
+        recomp_sentence_top_k=args.recomp_sentence_top_k,
         dataset_name=args.dataset  # NEW
     )
 

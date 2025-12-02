@@ -85,56 +85,78 @@ Each line is a JSON object with the following structure:
 
 ## Using MuSiQue with Your Comparison Framework
 
+**Important:** Always activate the `rear-env` conda environment before running comparisons:
+
+```bash
+conda activate rear-env
+cd /Users/yalpdemir/Dev/crag
+```
+
 ### Quick Test (5 questions)
 
 ```bash
+conda activate rear-env
+
 python run_comparison.py \
   --hotpotqa musique/data/musique_ans_v1.0_dev.jsonl \
   --max-questions 5 \
   --vector-store-name chroma_musique_test \
-  --output-dir ./results/musique_test_5
+  --output-dir ./results/musique_test_5 \
+  --force-recreate-vector-store
 ```
 
 ### Small Test (25 questions)
 
 ```bash
+conda activate rear-env
+
 python run_comparison.py \
   --hotpotqa musique/data/musique_ans_v1.0_dev.jsonl \
   --max-questions 25 \
   --vector-store-name chroma_musique_25 \
-  --output-dir ./results/musique_comparison_25
+  --output-dir ./results/musique_comparison_25 \
+  --force-recreate-vector-store
 ```
 
 ### Medium Test (100 questions - Recommended)
 
 ```bash
+conda activate rear-env
+
 python run_comparison.py \
   --hotpotqa musique/data/musique_ans_v1.0_dev.jsonl \
   --max-questions 100 \
   --vector-store-name chroma_musique_100 \
-  --output-dir ./results/musique_comparison_100
+  --output-dir ./results/musique_comparison_100 \
+  --force-recreate-vector-store
 ```
 
 ### Test Specific Methods
 
 **HyDE only:**
 ```bash
+conda activate rear-env
+
 python run_comparison.py \
   --hotpotqa musique/data/musique_ans_v1.0_dev.jsonl \
   --max-questions 25 \
   --vector-store-name chroma_musique_25 \
   --output-dir ./results/musique_hyde_test \
-  --hyde-only
+  --hyde-only \
+  --force-recreate-vector-store
 ```
 
 **CRAG only:**
 ```bash
+conda activate rear-env
+
 python run_comparison.py \
   --hotpotqa musique/data/musique_ans_v1.0_dev.jsonl \
   --max-questions 25 \
   --vector-store-name chroma_musique_25 \
   --output-dir ./results/musique_crag_test \
-  --crag-only
+  --crag-only \
+  --force-recreate-vector-store
 ```
 
 ## Auto-Detection
@@ -280,21 +302,90 @@ python run_comparison.py \
 
 ## Troubleshooting
 
+### Issue: "Retrieved 0 documents" / Empty vector store
+
+**Symptoms:**
+- `[HyDE] Retrieved 0 documents`
+- Vector store file is only 160KB (should be several MB)
+- Errors like "Empty candidate sentence detected"
+
+**Root Cause:** Empty or corrupted vector store (not properly populated with documents)
+
+**Solution 1: Force recreate the vector store**
+```bash
+conda activate rear-env
+
+python run_comparison.py \
+  --hotpotqa musique/data/musique_ans_v1.0_dev.jsonl \
+  --max-questions 25 \
+  --vector-store-name chroma_musique_25 \
+  --output-dir ./results/musique_test \
+  --force-recreate-vector-store
+```
+
+**Solution 2: Delete the corrupted vector store and create new one**
+```bash
+conda activate rear-env
+
+# Delete corrupted store
+rm -rf vector_stores/chroma_musique_dev_ans_25
+
+# Create new one
+python run_comparison.py \
+  --hotpotqa musique/data/musique_ans_v1.0_dev.jsonl \
+  --max-questions 25 \
+  --vector-store-name chroma_musique_25_new \
+  --output-dir ./results/musique_test
+```
+
+**Verify the fix:**
+```bash
+# Check vector store size (should be several MB, not KB)
+ls -lh vector_stores/chroma_musique_25/chroma.sqlite3
+
+# Should see something like:
+# -rw-r--r--  1 user  staff   15M Nov 26 01:00 chroma.sqlite3
+# NOT: 160K
+```
+
 ### Issue: "No such file or directory"
 
 **Solution**: Use absolute path:
 ```bash
+conda activate rear-env
+
 python run_comparison.py \
   --hotpotqa /Users/yalpdemir/Dev/crag/musique/data/musique_ans_v1.0_dev.jsonl \
   ...
+```
+
+### Issue: Wrong conda environment
+
+**Symptoms:**
+- `ModuleNotFoundError: No module named 'langchain_chroma'`
+- Import errors
+
+**Solution**: Activate `rear-env`
+```bash
+conda activate rear-env
+# Verify
+which python
+# Should show: /Users/yalpdemir/anaconda3/envs/rear-env/bin/python
 ```
 
 ### Issue: Out of memory
 
 **Solution**: Reduce max_questions or use smaller vector stores:
 ```bash
+conda activate rear-env
+
 # Try fewer questions at a time
---max-questions 25
+python run_comparison.py \
+  --hotpotqa musique/data/musique_ans_v1.0_dev.jsonl \
+  --max-questions 10 \
+  --vector-store-name chroma_musique_10 \
+  --output-dir ./results/musique_small \
+  --force-recreate-vector-store
 ```
 
 ### Issue: Slow performance
@@ -303,6 +394,7 @@ python run_comparison.py \
 - Use the Answerable version (smaller than Full)
 - Create smaller test sets first
 - Use dedicated vector stores
+- Test with `--hyde-only` first (faster than all methods)
 
 ## Comparing HotpotQA vs MuSiQue
 

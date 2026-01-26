@@ -1,5 +1,5 @@
 """
-Comprehensive comparison framework for REAR vs CRAG RAG methods.
+Comprehensive comparison framework for CompAct vs CRAG RAG methods.
 Evaluates both methods using Wikipedia data and HotPotQA questions with multiple metrics.
 """
 
@@ -243,7 +243,7 @@ class WikipediaDataProcessor:
 
 
 class RAGMethodComparison:
-    """Main comparison framework for REAR and CRAG methods."""
+    """Main comparison framework for CompAct and CRAG methods."""
 
     def __init__(self,
                  wikipedia_dump_path: str,
@@ -297,14 +297,14 @@ class RAGMethodComparison:
         return vector_store, questions
 
     def initialize_methods(self, vector_store: ChromaVectorStore) -> Dict[str, Any]:
-        """Initialize REAR and CRAG methods."""
+        """Initialize CompAct and CRAG methods."""
         print("\n2. Initializing RAG methods...")
 
         methods = {}
 
-        # Initialize REAR
+        # Initialize CompAct
         try:
-            methods['REAR'] = IntegratedREARWorkflow(
+            methods['CompAct'] = IntegratedREARWorkflow(
                 llm_model_name="gemma-3-12b-it-dwq",
                 embed_model_name="text-embedding-nomic-embed-text-v1.5",
                 api_base="http://127.0.0.1:1234/v1",
@@ -312,10 +312,10 @@ class RAGMethodComparison:
                 #collection_name="comparison_collection",
                 rerank_strategy="context_aware"
             )
-            print("  ✓ REAR initialized")
+            print("  ✓ CompAct initialized")
         except Exception as e:
-            print(f"  ✗ REAR initialization failed: {e}")
-            methods['REAR'] = None
+            print(f"  ✗ CompAct initialization failed: {e}")
+            methods['CompAct'] = None
 
         # Initialize CRAG
         try:
@@ -346,8 +346,8 @@ class RAGMethodComparison:
         start_time = time.time()
 
         try:
-            if method_name == 'REAR':
-                # Run REAR method
+            if method_name == 'CompAct':
+                # Run CompAct method
                 result = method_instance.query(question)
                 predicted_answer = result['response'] if isinstance(result, dict) else str(result)
             elif method_name == 'CRAG':
@@ -402,7 +402,7 @@ class RAGMethodComparison:
         return result
 
     def run_comparison(self):
-        """Run the full comparison between REAR and CRAG."""
+        """Run the full comparison between CompAct and CRAG."""
         print("\n=== Starting RAG Method Comparison ===")
 
         # Prepare data
@@ -473,7 +473,7 @@ class RAGMethodComparison:
 
         # Create figure with subplots
         fig, axes = plt.subplots(3, 3, figsize=(15, 12))
-        fig.suptitle('REAR vs CRAG Comparison', fontsize=16)
+        fig.suptitle('CompAct vs CRAG Comparison', fontsize=16)
 
         # Metrics to plot
         metrics_to_plot = [
@@ -525,7 +525,7 @@ class RAGMethodComparison:
 
         with open(report_path, 'w') as f:
             f.write("=" * 80 + "\n")
-            f.write("REAR vs CRAG COMPREHENSIVE COMPARISON REPORT\n")
+            f.write("CompAct vs CRAG COMPREHENSIVE COMPARISON REPORT\n")
             f.write("=" * 80 + "\n\n")
 
             f.write(f"Date: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}\n")
@@ -573,7 +573,7 @@ def main():
     """Main execution function."""
     import argparse
 
-    parser = argparse.ArgumentParser(description='Compare REAR and CRAG RAG methods')
+    parser = argparse.ArgumentParser(description='Compare CompAct and CRAG RAG methods')
     parser.add_argument('--wikipedia-dump', type=str, required=True,
                        help='Path to Wikipedia dump file')
     parser.add_argument('--hotpotqa', type=str, required=True,

@@ -1,0 +1,59 @@
+% ============================================
+% Literature Review Section - IEEE Conference Format
+% ============================================
+
+\section{Related Work}
+
+This section surveys the literature on retrieval-augmented generation, multi-hop question answering, and context compression techniques that form the foundation of our comparative study.
+
+\subsection{Retrieval-Augmented Generation}
+
+Retrieval-Augmented Generation (RAG) has emerged as a paradigm for enhancing large language models (LLMs) with external knowledge~\cite{lewis2020rag}. The foundational RAG framework proposed by Lewis et al.\ combines a pre-trained neural retriever with a sequence-to-sequence generator, demonstrating significant improvements on knowledge-intensive NLP tasks. This approach addresses the fundamental limitation of parametric models: their inability to access up-to-date or domain-specific information beyond their training data.
+
+The standard RAG pipeline follows a retrieve-then-generate pattern~\cite{gao2023rag_survey}: given a query, relevant documents are retrieved from a corpus using dense retrieval, and these documents are concatenated with the query to form the input context for generation. Dense retrieval methods, particularly those using bi-encoder architectures~\cite{karpukhin2020dpr}, have become the standard for first-stage retrieval due to their efficiency at scale.
+
+Recent work has focused on improving RAG through various enhancements. Gao et al.~\cite{gao2024rag_aigc_survey} provide a comprehensive survey categorizing RAG approaches into naive RAG, advanced RAG, and modular RAG architectures. Advanced RAG incorporates pre-retrieval and post-retrieval optimizations, including query rewriting, reranking, and context refinement~\cite{ma2023query_rewriting}. The modular approach allows flexible combination of different retrieval and generation strategies.
+
+Hypothetical Document Embeddings (HyDE)~\cite{gao2023hyde} represents an innovative zero-shot dense retrieval approach that generates a hypothetical answer document and uses its embedding for similarity search, effectively bridging the semantic gap between queries and documents.
+
+\subsection{Multi-hop Question Answering}
+
+Multi-hop question answering (QA) requires reasoning over multiple pieces of evidence to derive an answer~\cite{yang2018hotpotqa}. Unlike single-hop QA, where the answer can be directly extracted from a single passage, multi-hop QA demands that systems identify, retrieve, and synthesize information from multiple sources.
+
+HotpotQA~\cite{yang2018hotpotqa} introduced the first large-scale dataset explicitly requiring multi-hop reasoning, featuring questions that require combining information from two Wikipedia paragraphs. The dataset includes both distractor and fullwiki settings, with the latter representing a more challenging open-domain scenario. HotpotQA has become a standard benchmark for evaluating multi-hop reasoning capabilities.
+
+2WikiMultihopQA~\cite{ho2020wikimultihop} extends this paradigm by providing explicit reasoning paths and evidence information, enabling more fine-grained evaluation of reasoning steps. The dataset includes comparison questions, bridge questions, and compositional questions, each requiring different reasoning patterns. Our experiments reveal that 2WikiMultihopQA poses significantly greater challenges than HotpotQA, with all methods showing substantial performance degradation.
+
+MuSiQue~\cite{trivedi2022musique} (Multi-hop Questions via Single-hop Question Composition) addresses potential reasoning shortcuts in existing datasets by systematically composing multi-hop questions from single-hop sub-questions. With questions spanning 2--4 hops, MuSiQue provides a more rigorous test of genuine multi-hop reasoning ability. The dataset's construction methodology ensures that models cannot exploit spurious correlations to arrive at correct answers.
+
+Recent benchmarks have continued to push the boundaries of multi-hop QA evaluation. IIRC~\cite{ferguson2020iirc} introduces open-domain questions with explicit unanswerable cases, testing system robustness when sufficient information is unavailable.
+
+\subsection{Corrective and Adaptive RAG}
+
+Standard RAG systems suffer from a critical limitation: they blindly incorporate retrieved documents regardless of their relevance or quality~\cite{yan2024crag}. This can introduce noise and potentially misleading information into the generation context.
+
+Corrective RAG (CRAG)~\cite{yan2024crag} addresses this by introducing a document relevance grading mechanism. CRAG employs an evaluator to assess the quality of retrieved documents and triggers corrective actions when documents are deemed irrelevant. These actions include query transformation and web search augmentation, enabling the system to seek alternative information sources when initial retrieval fails. Our experiments, however, reveal that CRAG's corrective mechanisms do not consistently improve performance on multi-hop QA tasks.
+
+Self-RAG~\cite{asai2024selfrag} takes a different approach by training a single language model that learns to adaptively retrieve passages on-demand and generates special reflection tokens to critique its own outputs. The model learns when retrieval is necessary and evaluates the relevance and support of retrieved passages without requiring additional retrievers or critics at inference time.
+
+Interleaving Retrieval with Chain-of-Thought (IRCoT)~\cite{trivedi2023ircot} represents another adaptive approach, where retrieval and reasoning steps are interleaved rather than performed sequentially. IRCoT uses chain-of-thought prompting to guide retrieval decisions, achieving strong performance on multi-hop benchmarks. FLARE~\cite{jiang2023flare} similarly employs active retrieval by predicting upcoming content and retrieving when low-confidence tokens are detected.
+
+\subsection{Context Compression Techniques}
+
+Context compression has emerged as a promising direction for improving RAG systems~\cite{xu2024recomp}. The motivation is twofold: first, reducing the token count decreases computational costs and latency; second, removing irrelevant information can improve answer quality by reducing noise.
+
+RECOMP~\cite{xu2024recomp} (Retrieval-Augmented LMs with Compression) proposes both extractive and abstractive compression strategies. The extractive approach uses a dual-encoder model to select the most query-relevant sentences from retrieved documents. The abstractive approach trains a compressor to generate query-focused summaries. RECOMP also introduces selective augmentation, returning empty context when retrieved documents are unhelpful. Our experiments employ the extractive variant, which demonstrates excellent speed-accuracy trade-offs.
+
+AutoCompressors~\cite{chevalier2023autocompressor} take a different approach by training language models to compress contexts into compact summary vectors. The method segments documents and progressively compresses each segment while maintaining context from previous compressions. This approach is particularly effective for long documents where coherent compression is essential.
+
+Related compression techniques include LongLLMLingua~\cite{jiang2023longllmlingua}, which uses perplexity-based importance scoring to identify and remove less informative tokens, and CompAct~\cite{fang2024compact}, which learns task-specific compression through reinforcement learning. PRCA~\cite{yang2023prca} proposes programmable instructions for RAG that include compression as a configurable component.
+
+The success of compression methods aligns with findings from attention analysis studies~\cite{clark2019attention}, which show that language models often attend disproportionately to a small subset of input tokens. By explicitly selecting this informative subset, compression methods can improve both efficiency and effectiveness.
+
+\subsection{Evaluation Metrics for Question Answering}
+
+Evaluation of question answering systems has traditionally relied on exact match (EM) and F1 scores~\cite{yang2018hotpotqa}. The F1 metric, computed as the harmonic mean of token-level precision and recall, has become the standard for QA evaluation. Following the official HotpotQA evaluation script, we use Counter-based token overlap with normalization (lowercasing, article removal, punctuation removal).
+
+Beyond lexical overlap metrics, semantic similarity measures like BERTScore~\cite{zhang2020bertscore} capture meaning preservation even when surface forms differ. N-gram based metrics including BLEU~\cite{papineni2002bleu} and ROUGE~\cite{lin2004rouge} provide additional perspectives on generation quality. SacreBLEU~\cite{post2018sacrebleu} offers standardized BLEU computation for reproducible comparisons.
+
+Recent work has highlighted the importance of multi-faceted evaluation~\cite{celikyilmaz2020evaluation}, noting that different metrics capture different aspects of answer quality. Our comprehensive evaluation using six metrics provides a holistic view of method performance across lexical accuracy, semantic similarity, and generation quality dimensions.

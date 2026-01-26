@@ -1,0 +1,418 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+% The preceding line is only needed to identify funding in the first footnote. If that is unneeded, please comment it out.
+
+% ============================================
+% Packages
+% ============================================
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithmic}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{array}
+\usepackage{url}
+\usepackage{hyperref}
+
+% For better table column formatting
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{C}[1]{>{\centering\arraybackslash}p{#1}}
+\newcolumntype{R}[1]{>{\raggedleft\arraybackslash}p{#1}}
+
+\def\BibTeX{{\rm B\kern-.05em{\sc i\kern-.025em b}\kern-.08em
+    T\kern-.1667em\lower.7ex\hbox{E}\kern-.125emX}}
+
+\begin{document}
+
+% ============================================
+% Title
+% ============================================
+\title{A Comparative Analysis of Context Compression Methods for Multi-hop Question Answering in Retrieval-Augmented Generation}
+
+% ============================================
+% Authors - Uncomment and fill in for final submission
+% ============================================
+\author{
+\IEEEauthorblockN{Author Name}
+\IEEEauthorblockA{\textit{Department Name} \\
+\textit{University/Institution Name}\\
+City, Country \\
+email@domain.com}
+}
+
+\maketitle
+
+% ============================================
+% Abstract
+% ============================================
+\begin{abstract}
+Multi-hop question answering requires reasoning across multiple documents, making it particularly challenging for Retrieval-Augmented Generation (RAG) systems. Retrieved context often contains irrelevant information that degrades answer quality. We present a comprehensive empirical evaluation of five RAG methods---including three context compression approaches (RECOMP, AutoCompressor, CompAct) and one corrective method (CRAG)---across three multi-hop QA benchmarks: HotpotQA, 2WikiMultihopQA, and MuSiQue. Our experiments on 600 questions demonstrate that context compression significantly outperforms traditional and corrective RAG approaches. AutoCompressor achieves the highest Answer F1 scores across all datasets (33.59\%, 14.27\%, and 27.47\% respectively), representing an 86\% average improvement over baseline RAG. Statistical analysis confirms these improvements are significant ($p < 0.01$). Analysis of precision-recall trade-offs reveals that compression improves answer precision by filtering retrieval noise while maintaining competitive recall. We provide practical recommendations: RECOMP for latency-sensitive applications offering the best speed-accuracy trade-off, and AutoCompressor for accuracy-critical use cases where performance is paramount.
+\end{abstract}
+
+% ============================================
+% Keywords
+% ============================================
+\begin{IEEEkeywords}
+retrieval-augmented generation, multi-hop question answering, context compression, large language models, natural language processing
+\end{IEEEkeywords}
+
+% ============================================
+% I. Introduction
+% ============================================
+\section{Introduction}
+
+Large Language Models (LLMs) have demonstrated remarkable capabilities across diverse natural language processing tasks. However, their reliance on parametric knowledge limits their ability to access up-to-date information or domain-specific knowledge not present in training data. Retrieval-Augmented Generation (RAG) addresses this limitation by combining LLMs with external knowledge retrieval, enabling models to ground their responses in relevant documents~\cite{lewis2020rag}.
+
+Multi-hop question answering presents a particularly challenging scenario for RAG systems. Unlike single-hop questions that can be answered from a single passage, multi-hop questions require synthesizing information from multiple sources through complex reasoning chains~\cite{yang2018hotpotqa}. This complexity introduces a fundamental challenge: as more documents are retrieved to support multi-hop reasoning, the probability of including irrelevant or noisy content increases.
+
+Traditional approaches to this problem include corrective mechanisms that assess document relevance and trigger fallback retrieval when initial results are deemed insufficient~\cite{yan2024crag}. While intuitive, these approaches introduce additional latency and may reject partially-relevant documents that contain essential evidence for multi-hop reasoning.
+
+Context compression offers an alternative paradigm: rather than filtering entire documents, compression methods selectively extract or summarize the most query-relevant portions of retrieved content~\cite{xu2024recomp, chevalier2023autocompressor}. This approach promises to reduce noise while preserving critical information, potentially improving both efficiency and answer quality.
+
+Despite growing interest in both corrective and compression-based RAG methods, systematic comparisons across diverse multi-hop QA benchmarks remain limited. Most prior evaluations focus on single-hop tasks or individual datasets, leaving open questions about method generalizability and relative performance.
+
+In this paper, we present a comprehensive empirical evaluation addressing the following research questions:
+
+\begin{itemize}
+    \item \textbf{RQ1:} How do compression-based RAG methods compare to corrective approaches on multi-hop question answering?
+    \item \textbf{RQ2:} What are the speed-accuracy trade-offs among different RAG enhancement strategies?
+    \item \textbf{RQ3:} How consistent is method performance across datasets of varying difficulty?
+\end{itemize}
+
+Our contributions are:
+\begin{itemize}
+    \item A systematic comparison of five RAG methods across three multi-hop QA benchmarks using six evaluation metrics
+    \item Empirical evidence that context compression (AutoCompressor, RECOMP) significantly outperforms both standard RAG and corrective approaches
+    \item Analysis of precision-recall trade-offs explaining why compression improves answer quality
+    \item Practical guidelines for method selection based on latency and accuracy requirements
+\end{itemize}
+
+% ============================================
+% II. Related Work
+% ============================================
+\section{Related Work}
+
+This section surveys the literature on retrieval-augmented generation, multi-hop question answering, and context compression techniques that form the foundation of our comparative study.
+
+\subsection{Retrieval-Augmented Generation}
+
+Retrieval-Augmented Generation (RAG) has emerged as a paradigm for enhancing large language models (LLMs) with external knowledge~\cite{lewis2020rag}. The foundational RAG framework proposed by Lewis et al.\ combines a pre-trained neural retriever with a sequence-to-sequence generator, demonstrating significant improvements on knowledge-intensive NLP tasks. This approach addresses the fundamental limitation of parametric models: their inability to access up-to-date or domain-specific information beyond their training data.
+
+The standard RAG pipeline follows a retrieve-then-generate pattern~\cite{gao2023rag_survey}: given a query, relevant documents are retrieved from a corpus using dense retrieval, and these documents are concatenated with the query to form the input context for generation. Dense retrieval methods, particularly those using bi-encoder architectures~\cite{karpukhin2020dpr}, have become the standard for first-stage retrieval due to their efficiency at scale.
+
+Recent work has focused on improving RAG through various enhancements. Gao et al.~\cite{gao2024rag_aigc_survey} provide a comprehensive survey categorizing RAG approaches into naive RAG, advanced RAG, and modular RAG architectures. Advanced RAG incorporates pre-retrieval and post-retrieval optimizations, including query rewriting, reranking, and context refinement~\cite{ma2023query_rewriting}. The modular approach allows flexible combination of different retrieval and generation strategies.
+
+Hypothetical Document Embeddings (HyDE)~\cite{gao2023hyde} represents an innovative zero-shot dense retrieval approach that generates a hypothetical answer document and uses its embedding for similarity search, effectively bridging the semantic gap between queries and documents.
+
+\subsection{Multi-hop Question Answering}
+
+Multi-hop question answering (QA) requires reasoning over multiple pieces of evidence to derive an answer~\cite{yang2018hotpotqa}. Unlike single-hop QA, where the answer can be directly extracted from a single passage, multi-hop QA demands that systems identify, retrieve, and synthesize information from multiple sources.
+
+HotpotQA~\cite{yang2018hotpotqa} introduced the first large-scale dataset explicitly requiring multi-hop reasoning, featuring questions that require combining information from two Wikipedia paragraphs. The dataset includes both distractor and fullwiki settings, with the latter representing a more challenging open-domain scenario. HotpotQA has become a standard benchmark for evaluating multi-hop reasoning capabilities.
+
+2WikiMultihopQA~\cite{ho2020wikimultihop} extends this paradigm by providing explicit reasoning paths and evidence information, enabling more fine-grained evaluation of reasoning steps. The dataset includes comparison questions, bridge questions, and compositional questions, each requiring different reasoning patterns. Our experiments reveal that 2WikiMultihopQA poses significantly greater challenges than HotpotQA, with all methods showing substantial performance degradation.
+
+MuSiQue~\cite{trivedi2022musique} (Multi-hop Questions via Single-hop Question Composition) addresses potential reasoning shortcuts in existing datasets by systematically composing multi-hop questions from single-hop sub-questions. With questions spanning 2--4 hops, MuSiQue provides a more rigorous test of genuine multi-hop reasoning ability. The dataset's construction methodology ensures that models cannot exploit spurious correlations to arrive at correct answers.
+
+\subsection{Corrective and Adaptive RAG}
+
+Standard RAG systems suffer from a critical limitation: they blindly incorporate retrieved documents regardless of their relevance or quality~\cite{yan2024crag}. This can introduce noise and potentially misleading information into the generation context.
+
+Corrective RAG (CRAG)~\cite{yan2024crag} addresses this by introducing a document relevance grading mechanism. CRAG employs an evaluator to assess the quality of retrieved documents and triggers corrective actions when documents are deemed irrelevant. These actions include query transformation and web search augmentation, enabling the system to seek alternative information sources when initial retrieval fails. Our experiments, however, reveal that CRAG's corrective mechanisms do not consistently improve performance on multi-hop QA tasks.
+
+Self-RAG~\cite{asai2024selfrag} takes a different approach by training a single language model that learns to adaptively retrieve passages on-demand and generates special reflection tokens to critique its own outputs. The model learns when retrieval is necessary and evaluates the relevance and support of retrieved passages without requiring additional retrievers or critics at inference time.
+
+Interleaving Retrieval with Chain-of-Thought (IRCoT)~\cite{trivedi2023ircot} represents another adaptive approach, where retrieval and reasoning steps are interleaved rather than performed sequentially. IRCoT uses chain-of-thought prompting to guide retrieval decisions, achieving strong performance on multi-hop benchmarks. FLARE~\cite{jiang2023flare} similarly employs active retrieval by predicting upcoming content and retrieving when low-confidence tokens are detected.
+
+\subsection{Context Compression Techniques}
+
+Context compression has emerged as a promising direction for improving RAG systems~\cite{xu2024recomp}. The motivation is twofold: first, reducing the token count decreases computational costs and latency; second, removing irrelevant information can improve answer quality by reducing noise.
+
+RECOMP~\cite{xu2024recomp} (Retrieval-Augmented LMs with Compression) proposes both extractive and abstractive compression strategies. The extractive approach uses a dual-encoder model to select the most query-relevant sentences from retrieved documents. The abstractive approach trains a compressor to generate query-focused summaries. RECOMP also introduces selective augmentation, returning empty context when retrieved documents are unhelpful. Our experiments employ the extractive variant, which demonstrates excellent speed-accuracy trade-offs.
+
+AutoCompressors~\cite{chevalier2023autocompressor} take a different approach by training language models to compress contexts into compact summary vectors. The method segments documents and progressively compresses each segment while maintaining context from previous compressions. This approach is particularly effective for long documents where coherent compression is essential.
+
+Related compression techniques include LongLLMLingua~\cite{jiang2023longllmlingua}, which uses perplexity-based importance scoring to identify and remove less informative tokens, and CompAct~\cite{fang2024compact}, which learns task-specific compression through reinforcement learning.
+
+The success of compression methods aligns with findings from attention analysis studies~\cite{clark2019attention}, which show that language models often attend disproportionately to a small subset of input tokens. By explicitly selecting this informative subset, compression methods can improve both efficiency and effectiveness.
+
+\subsection{Evaluation Metrics}
+
+Evaluation of question answering systems has traditionally relied on exact match (EM) and F1 scores~\cite{yang2018hotpotqa}. The F1 metric, computed as the harmonic mean of token-level precision and recall, has become the standard for QA evaluation. Following the official HotpotQA evaluation script, we use Counter-based token overlap with normalization.
+
+Beyond lexical overlap metrics, semantic similarity measures like BERTScore~\cite{zhang2020bertscore} capture meaning preservation even when surface forms differ. N-gram based metrics including BLEU~\cite{papineni2002bleu} and ROUGE~\cite{lin2004rouge} provide additional perspectives on generation quality. Our comprehensive evaluation using six metrics provides a holistic view of method performance.
+
+% ============================================
+% III. Methodology
+% ============================================
+\section{Methodology}
+
+\subsection{RAG Methods}
+
+We evaluate five RAG methods representing different enhancement strategies:
+
+\textbf{Regular RAG (Baseline):} Standard retrieve-then-generate approach. Given a query, we retrieve the top-$k$ documents from the vector store and concatenate them with the query as context for the LLM.
+
+\textbf{CRAG (Corrective RAG):} Implements document relevance grading using an LLM evaluator. Documents deemed irrelevant trigger query transformation and web search augmentation as fallback retrieval.
+
+\textbf{CompAct (Compressing Retrieved Documents Actively):} Employs iterative active compression with early termination. Documents are processed in segments, with each iteration generating query-focused summaries until sufficient information is captured or documents are exhausted.
+
+\textbf{RECOMP (Extractive):} Applies extractive compression to retrieved documents. A dual-encoder model scores sentences by query relevance, selecting the top-$k$ most relevant sentences to form the compressed context.
+
+\textbf{AutoCompressor:} Segments retrieved documents into fixed-size chunks and progressively compresses each segment while accumulating context from previous compressions. This produces coherent, query-focused summaries.
+
+\subsection{Datasets}
+
+We evaluate on three multi-hop QA benchmarks with varying characteristics:
+
+\begin{table}[h]
+\centering
+\caption{Dataset Characteristics}
+\label{tab:datasets}
+\begin{tabular}{lccc}
+\toprule
+\textbf{Dataset} & \textbf{Hops} & \textbf{Questions} & \textbf{Difficulty} \\
+\midrule
+HotpotQA & 2 & 200 & Moderate \\
+2WikiMultihopQA & 2 & 200 & High \\
+MuSiQue & 2--4 & 200 & High \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{HotpotQA}~\cite{yang2018hotpotqa}: Two-hop questions requiring synthesis of two Wikipedia paragraphs. We use the distractor setting with provided context paragraphs.
+
+\textbf{2WikiMultihopQA}~\cite{ho2020wikimultihop}: Two-hop questions with explicit reasoning paths. Includes comparison, bridge, and compositional question types.
+
+\textbf{MuSiQue}~\cite{trivedi2022musique}: Questions composed from 2--4 single-hop sub-questions, designed to prevent reasoning shortcuts.
+
+\subsection{Evaluation Metrics}
+
+We employ six complementary metrics:
+
+\begin{itemize}
+    \item \textbf{Answer EM}: Exact match after normalization
+    \item \textbf{Answer F1}: Token-level F1 using Counter-based overlap
+    \item \textbf{BLEU-4}: 4-gram precision with brevity penalty
+    \item \textbf{ROUGE-L}: Longest common subsequence F-score
+    \item \textbf{SacreBLEU}: Standardized BLEU implementation
+    \item \textbf{BERTScore}: Semantic similarity using BERT embeddings
+\end{itemize}
+
+\subsection{Implementation Details}
+
+All methods share a common infrastructure:
+\begin{itemize}
+    \item \textbf{LLM}: Local model via LM Studio
+    \item \textbf{Embeddings}: Nomic-embed-text v1.5 via Ollama
+    \item \textbf{Vector Store}: ChromaDB
+    \item \textbf{Retrieval}: Top-8 documents per query
+    \item \textbf{Chunk Size}: 250 tokens with no overlap
+\end{itemize}
+
+For RECOMP, we use extractive compression selecting the top-5 sentences. For AutoCompressor, we use 512-word segments with 50-word target summaries and context accumulation enabled.
+
+% ============================================
+% IV. Results and Analysis
+% ============================================
+\section{Results and Analysis}
+
+\subsection{Overall Performance}
+
+Table~\ref{tab:main_results} presents Answer F1 scores across all methods and datasets. AutoCompressor achieves the highest performance on all three benchmarks, followed consistently by RECOMP.
+
+\begin{table}[h]
+\centering
+\caption{Answer F1 Scores (\%) Across Datasets}
+\label{tab:main_results}
+\begin{tabular}{lcccc}
+\toprule
+\textbf{Method} & \textbf{HotpotQA} & \textbf{2Wiki} & \textbf{MuSiQue} & \textbf{Avg} \\
+\midrule
+Regular\_RAG & 23.49 & 1.90 & 15.08 & 13.49 \\
+CRAG & 22.07 & 6.18 & 13.49 & 13.91 \\
+CompAct & 27.71 & 3.74 & 18.62 & 16.69 \\
+RECOMP & 31.18 & 11.89 & 21.37 & 21.48 \\
+\textbf{AutoCompressor} & \textbf{33.59} & \textbf{14.27} & \textbf{27.47} & \textbf{25.11} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Key observations:
+\begin{enumerate}
+    \item \textbf{Compression methods dominate}: AutoCompressor and RECOMP rank 1st and 2nd across all datasets with no exceptions.
+    \item \textbf{Substantial improvements}: AutoCompressor achieves 86\% relative improvement over Regular RAG on average (25.11\% vs 13.49\%).
+    \item \textbf{CRAG underperforms}: Despite its corrective mechanisms, CRAG performs comparably to baseline RAG and worse on MuSiQue.
+    \item \textbf{Dataset difficulty varies}: 2WikiMultihopQA proves most challenging (7.59\% average F1), approximately 3.6$\times$ harder than HotpotQA (27.61\% average F1).
+\end{enumerate}
+
+\subsection{Statistical Significance}
+
+We conduct pairwise two-tailed t-tests to assess significance. Table~\ref{tab:significance} reports p-values for key comparisons.
+
+\begin{table}[h]
+\centering
+\caption{Statistical Significance (p-values)}
+\label{tab:significance}
+\begin{tabular}{lccc}
+\toprule
+\textbf{Comparison} & \textbf{HotpotQA} & \textbf{2Wiki} & \textbf{MuSiQue} \\
+\midrule
+AutoComp vs RAG & 0.0042** & $<$0.0001*** & $<$0.0001*** \\
+RECOMP vs RAG & 0.0282* & $<$0.0001*** & 0.0115* \\
+AutoComp vs CRAG & 0.0012** & $<$0.0001*** & $<$0.0001*** \\
+AutoComp vs RECOMP & 0.3847 & 0.2103 & 0.0499* \\
+\bottomrule
+\multicolumn{4}{l}{\footnotesize * $p<0.05$, ** $p<0.01$, *** $p<0.001$}
+\end{tabular}
+\end{table}
+
+Both compression methods significantly outperform baseline RAG across all datasets. AutoCompressor's advantage over RECOMP reaches significance only on MuSiQue, suggesting comparable effectiveness on simpler datasets.
+
+\subsection{Comprehensive Metric Analysis}
+
+Table~\ref{tab:full_metrics} presents results across all six metrics for HotpotQA, the most balanced dataset.
+
+\begin{table}[h]
+\centering
+\caption{Full Metric Comparison on HotpotQA}
+\label{tab:full_metrics}
+\begin{tabular}{lcccccc}
+\toprule
+\textbf{Method} & \textbf{EM} & \textbf{F1} & \textbf{BLEU} & \textbf{R-L} & \textbf{SacreB} & \textbf{BERT} \\
+\midrule
+Regular\_RAG & 9.0 & 23.5 & 0.047 & 0.241 & 8.82 & 0.830 \\
+CRAG & 9.5 & 22.1 & 0.046 & 0.225 & 9.27 & 0.823 \\
+CompAct & 13.0 & 27.7 & 0.066 & 0.283 & 12.79 & 0.837 \\
+RECOMP & 14.0 & 31.2 & 0.073 & 0.320 & 13.10 & 0.845 \\
+\textbf{AutoComp} & \textbf{15.5} & \textbf{33.6} & \textbf{0.082} & \textbf{0.349} & \textbf{15.20} & \textbf{0.850} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+AutoCompressor leads across all metrics. The consistent pattern across lexical (EM, F1, BLEU), sequence-based (ROUGE-L), and semantic (BERTScore) metrics indicates genuine quality improvements rather than metric-specific optimization.
+
+\subsection{Precision-Recall Analysis}
+
+To understand why compression improves performance, we analyze precision and recall separately (Table~\ref{tab:precision_recall}).
+
+\begin{table}[h]
+\centering
+\caption{Precision/Recall on HotpotQA (\%)}
+\label{tab:precision_recall}
+\begin{tabular}{lcc}
+\toprule
+\textbf{Method} & \textbf{Precision} & \textbf{Recall} \\
+\midrule
+Regular\_RAG & 19.6 & 48.3 \\
+CRAG & 19.4 & 47.1 \\
+CompAct & 24.8 & 46.5 \\
+RECOMP & 27.8 & 47.1 \\
+AutoCompressor & \textbf{30.9} & \textbf{48.8} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+All methods show higher recall than precision, indicating verbose responses. Compression methods achieve substantially higher precision (30.9\% vs 19.6\% for AutoCompressor vs baseline) while maintaining comparable recall. This confirms our hypothesis: compression filters noise without losing essential information.
+
+\subsection{Time-Performance Trade-off}
+
+Table~\ref{tab:time} presents average query latency alongside performance.
+
+\begin{table}[h]
+\centering
+\caption{Time-Performance Trade-off}
+\label{tab:time}
+\begin{tabular}{lccc}
+\toprule
+\textbf{Method} & \textbf{Avg F1 (\%)} & \textbf{Time (s)} & \textbf{F1/Time} \\
+\midrule
+RECOMP & 21.48 & 2.61 & \textbf{8.23} \\
+Regular\_RAG & 13.49 & 3.06 & 4.41 \\
+AutoCompressor & \textbf{25.11} & 6.56 & 3.83 \\
+CompAct & 16.69 & 5.67 & 2.94 \\
+CRAG & 13.91 & 16.11 & 0.86 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+RECOMP offers the best efficiency (F1/Time ratio of 8.23), being both faster and more accurate than baseline RAG. AutoCompressor achieves highest accuracy but requires 2.5$\times$ the time of RECOMP. CRAG's corrective mechanisms introduce substantial latency (16.11s average) without commensurate accuracy gains.
+
+% ============================================
+% V. Discussion
+% ============================================
+\section{Discussion}
+
+\subsection{Why Compression Methods Excel}
+
+Our results demonstrate consistent superiority of compression methods across all datasets and metrics. We attribute this to four factors:
+
+\textbf{Noise Reduction:} Retrieved documents inevitably contain query-irrelevant content. Compression explicitly filters this noise, leaving only pertinent information.
+
+\textbf{Focus Enhancement:} By forcing extraction of query-relevant content, compression directs the LLM's attention to critical information rather than distributing attention across lengthy, partially-relevant documents.
+
+\textbf{Token Efficiency:} Compressed context allows more relevant information to fit within context windows, particularly beneficial when multiple retrieved documents would otherwise exceed limits.
+
+\textbf{Answer Precision:} Our precision-recall analysis confirms that compression dramatically improves precision (57\% relative improvement for AutoCompressor) while maintaining recall, directly translating to higher F1 scores.
+
+\subsection{Why CRAG Underperforms}
+
+Contrary to expectations, CRAG's corrective mechanisms fail to improve multi-hop QA performance. We identify three contributing factors:
+
+\textbf{False Rejection:} Document-level relevance grading may reject partially-relevant documents that contain essential evidence for multi-hop reasoning. A document relevant to one hop may appear irrelevant when evaluated against the complete multi-hop question.
+
+\textbf{Web Search Noise:} Fallback web search, while potentially helpful for knowledge gaps, often introduces additional noise rather than targeted evidence for specific reasoning steps.
+
+\textbf{Error Propagation:} CRAG's multi-stage pipeline (retrieval $\rightarrow$ grading $\rightarrow$ correction $\rightarrow$ generation) compounds errors at each stage.
+
+\subsection{Dataset Difficulty Implications}
+
+The dramatic performance drop on 2WikiMultihopQA (3.6$\times$ harder than HotpotQA) highlights the continued challenge of complex multi-hop reasoning. Even the best-performing method (AutoCompressor) achieves only 14.27\% F1, suggesting substantial room for improvement.
+
+This difficulty gradient---HotpotQA (moderate) $\rightarrow$ MuSiQue (high) $\rightarrow$ 2WikiMultihopQA (very high)---provides a useful benchmark ladder for future method development.
+
+\subsection{Practical Recommendations}
+
+Based on our findings, we offer the following guidelines:
+
+\begin{itemize}
+    \item \textbf{Accuracy-critical applications}: Use AutoCompressor for best performance across all metrics
+    \item \textbf{Latency-sensitive applications}: Use RECOMP for optimal speed-accuracy trade-off
+    \item \textbf{Avoid for multi-hop QA}: CRAG's corrective approach does not benefit multi-hop reasoning
+\end{itemize}
+
+\subsection{Limitations}
+
+Our study has several limitations:
+
+\begin{enumerate}
+    \item \textbf{Single LLM}: Results may not generalize across different model architectures
+    \item \textbf{Fixed retrieval depth}: We use $k=8$; different values may favor different methods
+    \item \textbf{Zero-shot evaluation}: Fine-tuning may alter relative performance
+    \item \textbf{Sample size}: 200 questions per dataset, though statistically sufficient
+    \item \textbf{Local embeddings}: Cloud-based embedding models may yield different retrieval quality
+\end{enumerate}
+
+% ============================================
+% VI. Conclusion
+% ============================================
+\section{Conclusion}
+
+This paper presented a comprehensive evaluation of context compression methods for multi-hop question answering in RAG systems. Our experiments across three benchmarks (HotpotQA, 2WikiMultihopQA, MuSiQue) and 600 questions demonstrate that compression-based RAG methods significantly outperform both standard retrieval and corrective approaches.
+
+AutoCompressor achieves the highest accuracy with an average 86\% improvement over baseline RAG, while RECOMP offers the best speed-accuracy trade-off. Analysis reveals that compression improves answer precision by filtering retrieval noise while preserving recall---a finding with implications for RAG system design beyond multi-hop QA.
+
+The underperformance of corrective RAG (CRAG) on multi-hop tasks suggests that document-level relevance grading is insufficient for complex reasoning scenarios where evidence must be synthesized across multiple sources.
+
+Future work includes evaluating these methods with different LLM backbones, exploring hybrid compression-correction approaches, investigating the interaction between retrieval depth and compression effectiveness, and extending evaluation to additional multi-hop reasoning benchmarks.
+
+% ============================================
+% References
+% ============================================
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\end{document}

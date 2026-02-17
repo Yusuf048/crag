@@ -31,6 +31,45 @@ class GraphState(TypedDict):
     generation: str
     documents: List[str]
     relevance: str
+    dataset_name: str  # NEW: Track dataset for prompt customization
+
+
+# Prompt templates for different datasets
+CONCISE_PROMPT_TEMPLATE = """Answer the following question using ONLY the context provided.
+Give a SHORT, DIRECT answer - just the answer itself with no explanation.
+Do not include reasoning, tables, or formatting. Just the answer.
+
+Context: {context}
+
+Question: {question}
+
+Answer (be concise - just the answer, nothing else):"""
+
+CONCISE_PROMPT_NO_CONTEXT = """Answer the following question.
+Give a SHORT, DIRECT answer - just the answer itself with no explanation.
+If you don't know, say "I don't know".
+
+Question: {question}
+
+Answer (be concise - just the answer, nothing else):"""
+
+DEFAULT_PROMPT_TEMPLATE = """You are an assistant for question-answering tasks.
+Use the following context to answer the question.
+If you don't know the answer, just say that you don't know.
+
+Context: {context}
+
+Question: {question}
+
+Answer:"""
+
+DEFAULT_PROMPT_NO_CONTEXT = """You are an assistant for question-answering tasks.
+The question is: {question}
+
+Unfortunately, no relevant documents were found to answer this question.
+Please provide the best answer you can based on your knowledge, or indicate if you cannot answer.
+
+Answer:"""
 
 
 class CRAGWorkflow:
@@ -241,29 +280,25 @@ class CRAGWorkflow:
         """Generate final answer using retrieved documents."""
         question = state["question"]
         documents = state["documents"]
+        dataset_name = state.get("dataset_name", "")
+
+        # Select prompt template based on dataset
+        # Use concise prompts for 2WikiMultihopQA (expects short, extractive answers)
+        use_concise = dataset_name == "2wikimultihopqa"
 
         # Create generation prompt
         if documents:
             context = "\n\n".join(documents)
-            prompt_template = """You are an assistant for question-answering tasks.
-            Use the following context to answer the question.
-            If you don't know the answer, just say that you don't know.
-
-            Context: {context}
-
-            Question: {question}
-
-            Answer:"""
+            if use_concise:
+                prompt_template = CONCISE_PROMPT_TEMPLATE
+            else:
+                prompt_template = DEFAULT_PROMPT_TEMPLATE
         else:
-            # No documents available
-            prompt_template = """You are an assistant for question-answering tasks.
-            The question is: {question}
-
-            Unfortunately, no relevant documents were found to answer this question.
-            Please provide the best answer you can based on your knowledge, or indicate if you cannot answer.
-
-            Answer:"""
             context = ""
+            if use_concise:
+                prompt_template = CONCISE_PROMPT_NO_CONTEXT
+            else:
+                prompt_template = DEFAULT_PROMPT_NO_CONTEXT
 
         prompt = PromptTemplate(
             template=prompt_template,
@@ -277,7 +312,7 @@ class CRAGWorkflow:
         else:
             generation = rag_chain.invoke({"question": question})
 
-        return {"documents": documents, "question": question, "generation": generation}
+        return {"documents": documents, "question": question, "generation": generation, "dataset_name": dataset_name}
 
     def _transform_query(self, state: GraphState) -> GraphState:
         """Transform the query for better web search."""
@@ -322,13 +357,14 @@ class CRAGWorkflow:
             # No web search available, return empty docs
             return {"documents": [], "question": question}
 
-    def run(self, question: str, top_k: Optional[int] = None) -> Dict[str, Any]:
+    def run(self, question: str, top_k: Optional[int] = None, dataset_name: str = "") -> Dict[str, Any]:
         """
         Run the CRAG workflow for a given question.
 
         Args:
             question: The question to answer
             top_k: Optional override for retrieval depth (modified)
+            dataset_name: Dataset name for prompt customization (NEW)
 
         Returns:
             Dictionary containing the generation and other metadata
@@ -343,7 +379,8 @@ class CRAGWorkflow:
             "question": question,
             "generation": "",
             "documents": [],
-            "relevance": "No"
+            "relevance": "No",
+            "dataset_name": dataset_name  # NEW: Pass dataset name for prompt selection
         }
 
         # Run the workflow
@@ -368,18 +405,19 @@ class CRAGWorkflow:
                 "response": f"Error: {str(e)}"
             }
 
-    def query(self, question: str, top_k: Optional[int] = None) -> Dict[str, Any]:
+    def query(self, question: str, top_k: Optional[int] = None, dataset_name: str = "") -> Dict[str, Any]:
         """
         Alias for run() method for compatibility with REAR interface.
 
         Args:
             question: The question to answer
             top_k: Optional override for retrieval depth (modified)
+            dataset_name: Dataset name for prompt customization (NEW)
 
         Returns:
             Dictionary containing the response
         """
-        return self.run(question, top_k=top_k)
+        return self.run(question, top_k=top_k, dataset_name=dataset_name)
 
 
 # Regular RAG implementation (without corrective mechanisms)
@@ -442,18 +480,22 @@ class RegularRAGWorkflow:
         if hasattr(self.retriever, "search_kwargs"):
             self.retriever.search_kwargs["k"] = top_k
 
-    def run(self, question: str, top_k: Optional[int] = None) -> Dict[str, Any]:
+    def run(self, question: str, top_k: Optional[int] = None, dataset_name: str = "") -> Dict[str, Any]:
         """
         Run the Regular RAG workflow for a given question.
 
         Args:
             question: The question to answer
             top_k: Optional override for retrieval depth (modified)
+            dataset_name: Dataset name for prompt customization (NEW)
 
         Returns:
             Dictionary containing the generation and other metadata
         """
         start_time = time.time()
+
+        # Select prompt template based on dataset
+        use_concise = dataset_name == "2wikimultihopqa"
 
         try:
             if top_k is not None:
@@ -466,15 +508,11 @@ class RegularRAGWorkflow:
             # Generate answer
             if doc_strings:
                 context = "\n\n".join(doc_strings)
-                prompt_template = """You are an assistant for question-answering tasks.
-                Use the following context to answer the question.
-                If you don't know the answer, just say that you don't know.
-
-                Context: {context}
-
-                Question: {question}
-
-                Answer:"""
+                # NEW: Use concise prompt for 2WikiMultihopQA
+                if use_concise:
+                    prompt_template = CONCISE_PROMPT_TEMPLATE
+                else:
+                    prompt_template = DEFAULT_PROMPT_TEMPLATE
 
                 prompt = PromptTemplate(
                     template=prompt_template,
@@ -503,8 +541,8 @@ class RegularRAGWorkflow:
                 "response": f"Error: {str(e)}"
             }
 
-    def query(self, question: str, top_k: Optional[int] = None) -> Dict[str, Any]:
+    def query(self, question: str, top_k: Optional[int] = None, dataset_name: str = "") -> Dict[str, Any]:
         """
         Alias for run() method for compatibility.
         """
-        return self.run(question, top_k=top_k)
+        return self.run(question, top_k=top_k, dataset_name=dataset_name)

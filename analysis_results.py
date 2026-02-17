@@ -50,6 +50,13 @@ DATASET_NAMES = {
     'musique': 'MuSiQue'
 }
 
+def normalize_method_names(df: pd.DataFrame) -> pd.DataFrame:
+    """Normalize method names - rename REAR to CompAct for consistency."""
+    if 'method' in df.columns:
+        df['method'] = df['method'].replace('REAR', 'CompAct')
+    return df
+
+
 def load_results(base_path: str) -> dict:
     """Load all result files from the three datasets."""
     results = {}
@@ -57,19 +64,19 @@ def load_results(base_path: str) -> dict:
     # HotpotQA
     hotpot_path = Path(base_path) / "hotpot_allnohyde_200" / "raw_results.csv"
     if hotpot_path.exists():
-        results['hotpot'] = pd.read_csv(hotpot_path)
+        results['hotpot'] = normalize_method_names(pd.read_csv(hotpot_path))
         print(f"Loaded HotpotQA: {len(results['hotpot'])} results")
 
     # 2WikiMultihopQA
     wiki_path = Path(base_path) / "wiki_allno_200" / "raw_results.csv"
     if wiki_path.exists():
-        results['wiki'] = pd.read_csv(wiki_path)
+        results['wiki'] = normalize_method_names(pd.read_csv(wiki_path))
         print(f"Loaded 2WikiMultihopQA: {len(results['wiki'])} results")
 
     # MuSiQue
     musique_path = Path(base_path) / "musique_all_200" / "raw_results.csv"
     if musique_path.exists():
-        results['musique'] = pd.read_csv(musique_path)
+        results['musique'] = normalize_method_names(pd.read_csv(musique_path))
         print(f"Loaded MuSiQue: {len(results['musique'])} results")
 
     return results
@@ -195,7 +202,7 @@ def plot_metrics_comparison_bar(results: dict, output_dir: Path):
 
         # Create grouped bar chart
         datasets = list(DATASET_NAMES.values())
-        methods = [m for m in ['Regular_RAG', 'CRAG', 'CompAct', 'RECOMP', 'AutoCompressor']
+        methods = [m for m in ['Regular_RAG', 'CRAG', 'CompAct' or 'REAR', 'RECOMP', 'AutoCompressor']
                    if m in plot_df['Method'].values]
 
         x = np.arange(len(datasets))
@@ -233,7 +240,7 @@ def plot_method_ranking_heatmap(results: dict, output_dir: Path):
     metric_names = ['Answer F1', 'Exact Match', 'BLEU-4', 'ROUGE-L', 'SacreBLEU', 'BERTScore']
 
     # Get common methods (excluding HyDE which isn't in all datasets)
-    common_methods = ['Regular_RAG', 'CRAG', 'CompAct', 'RECOMP', 'AutoCompressor']
+    common_methods = ['Regular_RAG', 'CRAG', 'CompAct' or 'REAR', 'RECOMP', 'AutoCompressor']
 
     fig, axes = plt.subplots(1, 3, figsize=(16, 5))
 
@@ -274,7 +281,7 @@ def plot_radar_charts(results: dict, output_dir: Path):
     metrics = ['answer_f1', 'answer_em', 'bleu_4', 'rouge_l_f', 'bert_score']
     metric_labels = ['Answer F1', 'Exact Match', 'BLEU-4', 'ROUGE-L', 'BERTScore']
 
-    common_methods = ['Regular_RAG', 'CRAG', 'CompAct', 'RECOMP', 'AutoCompressor']
+    common_methods = ['Regular_RAG', 'CRAG', 'CompAct' or 'REAR', 'RECOMP', 'AutoCompressor']
 
     fig, axes = plt.subplots(1, 3, figsize=(15, 5), subplot_kw=dict(projection='polar'))
 
@@ -321,7 +328,7 @@ def plot_answer_f1_detailed(results: dict, output_dir: Path):
 
     fig, ax = plt.subplots(figsize=(12, 6))
 
-    common_methods = ['Regular_RAG', 'CRAG', 'CompAct', 'RECOMP', 'AutoCompressor']
+    common_methods = ['Regular_RAG', 'CRAG', 'CompAct' or 'REAR', 'RECOMP', 'AutoCompressor']
     datasets = list(results.keys())
 
     x = np.arange(len(datasets))
@@ -365,15 +372,19 @@ def plot_answer_f1_detailed(results: dict, output_dir: Path):
 
 
 def plot_precision_recall_tradeoff(results: dict, output_dir: Path):
-    """Plot precision vs recall trade-off for each method."""
-
-    fig, axes = plt.subplots(1, 3, figsize=(15, 5))
+    """Plot precision vs recall trade-off for each method - one figure per dataset."""
 
     common_methods = ['Regular_RAG', 'CRAG', 'CompAct', 'RECOMP', 'AutoCompressor']
 
-    for idx, (dataset_name, df) in enumerate(results.items()):
-        ax = axes[idx]
+    for dataset_name, df in results.items():
+        fig, ax = plt.subplots(figsize=(8, 6))
 
+        precisions = []
+        recalls = []
+        methods_plotted = []
+        points = []
+
+        # First pass: collect all points
         for method in common_methods:
             if method not in df['method'].values:
                 continue
@@ -382,6 +393,11 @@ def plot_precision_recall_tradeoff(results: dict, output_dir: Path):
             precision = method_df['answer_precision'].mean() * 100
             recall = method_df['answer_recall'].mean() * 100
 
+            precisions.append(precision)
+            recalls.append(recall)
+            methods_plotted.append(method)
+            points.append((recall, precision, method))
+
             ax.scatter(recall, precision,
                       s=150,
                       color=METHOD_COLORS.get(method, '#95a5a6'),
@@ -389,26 +405,65 @@ def plot_precision_recall_tradeoff(results: dict, output_dir: Path):
                       edgecolors='black',
                       linewidths=1)
 
-            # Add method label
+        # Second pass: add labels with collision avoidance
+        for i, (recall, precision, method) in enumerate(points):
+            # Default offset
+            offset_x, offset_y = 5, 5
+
+            # Check for nearby points and adjust offset
+            for j, (other_recall, other_precision, other_method) in enumerate(points):
+                if i == j:
+                    continue
+                # Check if points are close (within 3% of each axis)
+                if abs(recall - other_recall) < 3 and abs(precision - other_precision) < 3:
+                    # Adjust based on relative position
+                    if precision <= other_precision:
+                        offset_y = -15  # Place below
+                    else:
+                        offset_y = 10  # Place above
+
             ax.annotate(method, (recall, precision),
                        textcoords="offset points",
-                       xytext=(5, 5),
-                       fontsize=8)
+                       xytext=(offset_x, offset_y),
+                       fontsize=9)
 
-        ax.set_xlabel('Recall (%)')
-        ax.set_ylabel('Precision (%)')
-        ax.set_title(f'{DATASET_NAMES.get(dataset_name, dataset_name)}')
+        ax.set_xlabel('Recall (%)', fontsize=11)
+        ax.set_ylabel('Precision (%)', fontsize=11)
+        ax.set_title(f'Precision vs Recall - {DATASET_NAMES.get(dataset_name, dataset_name)}', fontsize=12)
         ax.grid(True, alpha=0.3)
 
-        # Add diagonal line (P=R)
-        lims = [0, max(ax.get_xlim()[1], ax.get_ylim()[1])]
-        ax.plot(lims, lims, 'k--', alpha=0.3, label='P=R')
+        # Set axis limits
+        if precisions and recalls:
+            max_val = max(max(precisions), max(recalls))
 
-    plt.tight_layout()
-    plt.savefig(output_dir / "fig_precision_recall.png")
-    plt.savefig(output_dir / "fig_precision_recall.pdf")
-    plt.close()
-    print("Saved: fig_precision_recall.png/pdf")
+            # For wiki dataset, use fixed 0-based axes (data points are near 0)
+            # For other datasets, use dynamic limits based on data range
+            if dataset_name == 'wiki':
+                axis_min = 0
+                axis_max = max_val * 1.15  # 15% padding above max
+            else:
+                min_val = min(min(precisions), min(recalls))
+                data_range = max_val - min_val
+                padding = max(data_range * 0.20, 2.0)
+                axis_min = max(0, min_val - padding)
+                axis_max = max_val + padding
+
+            ax.set_xlim(axis_min, axis_max)
+            ax.set_ylim(axis_min, axis_max)
+
+            # Add diagonal line (P=R) within the visible range
+            ax.plot([axis_min, axis_max], [axis_min, axis_max], 'k--', alpha=0.3, label='P=R')
+
+        ax.legend(loc='best', fontsize=9)
+
+        plt.tight_layout()
+
+        # Create safe filename from dataset name
+        safe_name = dataset_name.lower().replace(' ', '_')
+        plt.savefig(output_dir / f"fig_precision_recall_{safe_name}.png", dpi=150)
+        plt.savefig(output_dir / f"fig_precision_recall_{safe_name}.pdf")
+        plt.close()
+        print(f"Saved: fig_precision_recall_{safe_name}.png/pdf")
 
 
 def plot_time_vs_performance(results: dict, output_dir: Path):
@@ -416,7 +471,7 @@ def plot_time_vs_performance(results: dict, output_dir: Path):
 
     fig, axes = plt.subplots(1, 3, figsize=(15, 5))
 
-    common_methods = ['Regular_RAG', 'CRAG', 'CompAct', 'RECOMP', 'AutoCompressor']
+    common_methods = ['Regular_RAG', 'CRAG', 'CompAct' or 'REAR', 'RECOMP', 'AutoCompressor']
 
     for idx, (dataset_name, df) in enumerate(results.items()):
         ax = axes[idx]
@@ -462,7 +517,7 @@ def plot_boxplots(results: dict, output_dir: Path):
         ax = axes[idx]
 
         # Filter to common methods
-        common_methods = ['Regular_RAG', 'CRAG', 'CompAct', 'RECOMP', 'AutoCompressor']
+        common_methods = ['Regular_RAG', 'CRAG', 'CompAct' or 'REAR', 'RECOMP', 'AutoCompressor']
         plot_df = df[df['method'].isin(common_methods)].copy()
         plot_df['answer_f1_pct'] = plot_df['answer_f1'] * 100
 
@@ -500,7 +555,7 @@ def statistical_analysis(results: dict, output_dir: Path):
     report_lines.append("=" * 80)
     report_lines.append("")
 
-    common_methods = ['Regular_RAG', 'CRAG', 'CompAct', 'RECOMP', 'AutoCompressor']
+    common_methods = ['Regular_RAG', 'CRAG', 'CompAct' or 'REAR', 'RECOMP', 'AutoCompressor']
 
     for dataset_name, df in results.items():
         report_lines.append(f"\n{'='*60}")
@@ -581,7 +636,7 @@ def create_combined_figure(results: dict, output_dir: Path):
     # Grid spec for custom layout
     gs = fig.add_gridspec(3, 3, hspace=0.3, wspace=0.3)
 
-    common_methods = ['Regular_RAG', 'CRAG', 'CompAct', 'RECOMP', 'AutoCompressor']
+    common_methods = ['Regular_RAG', 'CRAG', 'CompAct' or 'REAR', 'RECOMP', 'AutoCompressor']
     datasets = list(results.keys())
 
     # Row 1: Answer F1 bar charts for each dataset
@@ -647,6 +702,9 @@ def create_combined_figure(results: dict, output_dir: Path):
     # Precision-Recall scatter (combined)
     markers = {'hotpot': 'o', 'wiki': 's', 'musique': '^'}
 
+    all_precisions = []
+    all_recalls = []
+
     for dataset_name, df in results.items():
         for method in common_methods:
             if method not in df['method'].values:
@@ -654,6 +712,9 @@ def create_combined_figure(results: dict, output_dir: Path):
             method_df = df[df['method'] == method]
             precision = method_df['answer_precision'].mean() * 100
             recall = method_df['answer_recall'].mean() * 100
+
+            all_precisions.append(precision)
+            all_recalls.append(recall)
 
             ax_pr.scatter(recall, precision,
                          s=100,
@@ -665,6 +726,20 @@ def create_combined_figure(results: dict, output_dir: Path):
     ax_pr.set_ylabel('Precision (%)')
     ax_pr.set_title('Precision vs Recall (shape=dataset, color=method)')
     ax_pr.grid(True, alpha=0.3)
+
+    # Set axis limits based on data range (don't start from 0)
+    if all_precisions and all_recalls:
+        min_val = min(min(all_precisions), min(all_recalls))
+        max_val = max(max(all_precisions), max(all_recalls))
+        data_range = max_val - min_val
+        # Use larger padding (20%) to ensure circles at edges are fully visible
+        padding = max(data_range * 0.20, 2.0)
+        axis_min = max(0, min_val - padding)
+        axis_max = max_val + padding
+        ax_pr.set_xlim(axis_min, axis_max)
+        ax_pr.set_ylim(axis_min, axis_max)
+        # Add diagonal line
+        ax_pr.plot([axis_min, axis_max], [axis_min, axis_max], 'k--', alpha=0.3)
 
     # Add legend
     from matplotlib.lines import Line2D
@@ -710,7 +785,7 @@ def main():
     """Main analysis function."""
 
     base_path = Path("/Users/yalpdemir/Dev/crag/results/test_new_metrics")
-    output_dir = base_path / "analysis_output"
+    output_dir = base_path / "analysis_output_noprompt_two"
     output_dir.mkdir(exist_ok=True)
 
     print("=" * 60)

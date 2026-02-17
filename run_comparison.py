@@ -525,6 +525,9 @@ class SimplifiedComparison:
         answer = question_data.get('answer', '')
         qid = question_data.get('_id', str(hash(question)))
 
+        # Get dataset name for prompt customization (NEW)
+        dataset_name = getattr(self, 'dataset_name', '') or ''
+
         # Run the method
         start_time = time.time()
         try:
@@ -533,38 +536,44 @@ class SimplifiedComparison:
                 result = method_instance.query(
                     question,
                     top_k_retrieve=self.compact_top_k,  # Modified: override retrieval chunks
-                    top_n_rerank=self.compact_top_n  # Modified: override rerank chunks
+                    top_n_rerank=self.compact_top_n,  # Modified: override rerank chunks
+                    dataset_name=dataset_name  # NEW: pass dataset for prompt selection
                 )
             elif method_name == 'CRAG':
                 result = method_instance.query(
                     question,
-                    top_k=self.crag_top_k  # Modified: override CRAG retrieval depth
+                    top_k=self.crag_top_k,  # Modified: override CRAG retrieval depth
+                    dataset_name=dataset_name  # NEW: pass dataset for prompt selection
                 )
             elif method_name == 'Regular_RAG':
                 result = method_instance.query(
                     question,
-                    top_k=self.regular_top_k  # Modified: override Regular RAG retrieval depth
+                    top_k=self.regular_top_k,  # Modified: override Regular RAG retrieval depth
+                    dataset_name=dataset_name  # NEW: pass dataset for prompt selection
                 )
             # NEW: Handle HyDE queries
             elif method_name == 'HyDE':
                 result = method_instance.query(
                     question,
-                    top_k=self.hyde_top_k  # NEW: override HyDE retrieval depth
+                    top_k=self.hyde_top_k,  # NEW: override HyDE retrieval depth
+                    dataset_name=dataset_name  # NEW: pass dataset for prompt selection
                 )
             # NEW: Handle RECOMP queries
             elif method_name == 'RECOMP':
                 result = method_instance.query(
                     question,
-                    top_k=self.recomp_top_k  # NEW: override RECOMP retrieval depth
+                    top_k=self.recomp_top_k,  # NEW: override RECOMP retrieval depth
+                    dataset_name=dataset_name  # NEW: pass dataset for prompt selection
                 )
             # NEW: Handle AutoCompressor queries
             elif method_name == 'AutoCompressor':
                 result = method_instance.query(
                     question,
-                    top_k=self.autocompressor_top_k  # NEW: override AutoCompressor retrieval depth
+                    top_k=self.autocompressor_top_k,  # NEW: override AutoCompressor retrieval depth
+                    dataset_name=dataset_name  # NEW: pass dataset for prompt selection
                 )
             else:
-                result = method_instance.query(question)
+                result = method_instance.query(question, dataset_name=dataset_name)
             predicted = result.get('response', result.get('generation', ''))
         except Exception as e:
             print(f"    Error: {e}")

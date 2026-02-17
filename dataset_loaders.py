@@ -75,11 +75,13 @@ class HotpotQALoader(BaseDatasetLoader):
                 if isinstance(data, dict):
                     questions = [data]
                 else:
-                    questions = data[:max_questions]
+                    # max_questions=0 means unlimited
+                    questions = data if max_questions == 0 else data[:max_questions]
             else:
                 # JSONL format (newline-delimited JSON)
                 for i, line in enumerate(f):
-                    if i >= max_questions:
+                    # max_questions=0 means unlimited
+                    if max_questions > 0 and i >= max_questions:
                         break
                     if line.strip():
                         questions.append(json.loads(line))
@@ -137,7 +139,8 @@ class MuSiQueLoader(BaseDatasetLoader):
         raw_questions = []
         with open(file_path, 'r', encoding='utf-8') as f:
             for i, line in enumerate(f):
-                if i >= max_questions:
+                # max_questions=0 means unlimited
+                if max_questions > 0 and i >= max_questions:
                     break
                 raw_questions.append(json.loads(line.strip()))
 
@@ -221,7 +224,8 @@ class TwoWikiMultihopQALoader(BaseDatasetLoader):
             data = json.load(f)
 
         # 2WikiMultihopQA is a JSON array
-        questions = data[:max_questions]
+        # max_questions=0 means unlimited
+        questions = data if max_questions == 0 else data[:max_questions]
 
         # Normalize questions
         for q in questions:
@@ -289,7 +293,7 @@ class DatasetLoader:
         Args:
             dataset_name: One of 'hotpotqa', 'musique', '2wikimultihopqa'
             file_path: Path to dataset file
-            max_questions: Maximum number of questions to load
+            max_questions: Maximum number of questions to load (0 = unlimited)
             max_articles: Maximum number of articles (0 = unlimited)
 
         Returns:
@@ -314,7 +318,7 @@ class DatasetLoader:
         print(f"\n{'='*80}")
         print(f"Loading {dataset_name.upper()} dataset")
         print(f"File: {file_path}")
-        print(f"Max questions: {max_questions}")
+        print(f"Max questions: {max_questions if max_questions > 0 else 'unlimited'}")
         print(f"Max articles: {max_articles if max_articles > 0 else 'unlimited'}")
         print(f"{'='*80}\n")
 

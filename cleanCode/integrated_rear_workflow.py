@@ -833,7 +833,18 @@ Text Chunk: "{chunk_text}"
         
         if not nodes:
             print("  ⚠ No relevant context found. Using internal knowledge.")
-            prompt = f"Please answer the user's question based on your internal knowledge.\n\nQuestion: {query}"
+            # Check if we're processing 2WikiMultihopQA (expects concise answers)
+            dataset_name = getattr(self, '_current_dataset_name', '')
+            if dataset_name == '2wikimultihopqa':
+                prompt = f"""Answer the following question.
+Give a SHORT, DIRECT answer - just the answer itself with no explanation.
+If you don't know, say "I don't know".
+
+Question: {query}
+
+Answer (be concise - just the answer, nothing else):"""
+            else:
+                prompt = f"Please answer the user's question based on your internal knowledge.\n\nQuestion: {query}"
             response = await self.llm.acomplete(prompt)
             return response.text, []
         
@@ -975,7 +986,8 @@ Text Chunk: "{chunk_text}"
         question: str,
         top_k_retrieve: Optional[int] = None,
         top_n_rerank: Optional[int] = None,
-        compact_integration: Optional[bool] = None
+        compact_integration: Optional[bool] = None,
+        dataset_name: str = ""  # NEW: for prompt customization
     ) -> Dict[str, Any]:
         """
         Synchronous wrapper for run() to match the interface of other RAG methods.
@@ -985,10 +997,13 @@ Text Chunk: "{chunk_text}"
             top_k_retrieve: Override for retrieval chunk count (modified)
             top_n_rerank: Override for rerank chunk count (modified)
             compact_integration: Override for CompAct integration toggle
+            dataset_name: Dataset name for prompt customization (NEW)
 
         Returns:
             Dictionary with 'response' key containing the answer
         """
+        # Store dataset_name for use in nested functions
+        self._current_dataset_name = dataset_name
         import asyncio
 
         # Run the async method

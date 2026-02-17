@@ -460,10 +460,24 @@ class RECOMPWorkflow:
         similarity = float(np.dot(query_norm, text_norm))
         return similarity
 
-    def _generate_answer(self, query: str, context: str) -> str:
+    def _generate_answer(self, query: str, context: str, dataset_name: str = "") -> str:
         """Generate answer using LLM with compressed context."""
+        # Use ultra-concise prompt for 2WikiMultihopQA (expects short extractive answers)
+        use_concise = dataset_name == "2wikimultihopqa"
+
         if context:
-            prompt = f"""Answer the following question based on the provided context. Be concise and accurate.
+            if use_concise:
+                prompt = f"""Answer the following question using ONLY the context provided.
+Give a SHORT, DIRECT answer - just the answer itself with no explanation.
+Do not include reasoning, tables, or formatting. Just the answer.
+
+Context: {context}
+
+Question: {query}
+
+Answer (be concise - just the answer, nothing else):"""
+            else:
+                prompt = f"""Answer the following question based on the provided context. Be concise and accurate.
 
 Context: {context}
 
@@ -472,7 +486,16 @@ Question: {query}
 Answer:"""
         else:
             # No relevant context - use LLM's internal knowledge
-            prompt = f"""Answer the following question based on your knowledge. Be concise and accurate.
+            if use_concise:
+                prompt = f"""Answer the following question.
+Give a SHORT, DIRECT answer - just the answer itself with no explanation.
+If you don't know, say "I don't know".
+
+Question: {query}
+
+Answer (be concise - just the answer, nothing else):"""
+            else:
+                prompt = f"""Answer the following question based on your knowledge. Be concise and accurate.
 
 Question: {query}
 
@@ -486,7 +509,8 @@ Answer:"""
         question: str,
         top_k: int = None,
         use_extractive: bool = None,
-        use_abstractive: bool = None
+        use_abstractive: bool = None,
+        dataset_name: str = ""  # NEW: for prompt customization
     ) -> Dict[str, Any]:
         """
         Process a question through the RECOMP pipeline.
@@ -496,6 +520,7 @@ Answer:"""
             top_k: Override retrieval top_k
             use_extractive: Override to use extractive compression
             use_abstractive: Override to use abstractive compression
+            dataset_name: Dataset name for prompt customization (NEW)
 
         Returns:
             Dictionary with response and metadata
@@ -511,7 +536,7 @@ Answer:"""
 
         if not retrieved_docs:
             return {
-                "response": self._generate_answer(question, ""),
+                "response": self._generate_answer(question, "", dataset_name=dataset_name),
                 "metadata": {
                     "status": "NO_DOCUMENTS",
                     "compression_used": None,
@@ -583,7 +608,7 @@ Answer:"""
 
         # 4. Generate answer
         print(f"  [RECOMP] Generating answer...")
-        answer = self._generate_answer(question, compressed_text)
+        answer = self._generate_answer(question, compressed_text, dataset_name=dataset_name)
 
         # Log compression stats
         if compressed_text:

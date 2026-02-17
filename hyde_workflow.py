@@ -188,7 +188,7 @@ Answer:"""
         print(f"[HyDE] Retrieved {len(retrieved)} documents")
         return retrieved
 
-    def generate_answer(self, query: str, documents: List[Dict[str, Any]]) -> str:
+    def generate_answer(self, query: str, documents: List[Dict[str, Any]], dataset_name: str = "") -> str:
         """
         Generate final answer using retrieved documents.
 
@@ -198,10 +198,14 @@ Answer:"""
         Args:
             query: User's question
             documents: Retrieved documents
+            dataset_name: Dataset name for prompt customization (NEW)
 
         Returns:
             Generated answer (reasoning automatically excluded)
         """
+        # Check if we need concise answers (for 2WikiMultihopQA)
+        use_concise = dataset_name == "2wikimultihopqa"
+
         # Prepare context from documents
         context = "\n\n".join([
             f"Document {i+1}:\n{doc['content']}"
@@ -209,10 +213,19 @@ Answer:"""
         ])
 
         # Generate answer using chat format
-        messages = [
-            {
-                "role": "user",
-                "content": f"""Answer the following question based on the provided context. Be concise and specific.
+        if use_concise:
+            prompt_content = f"""Answer the following question using ONLY the context provided.
+Give a SHORT, DIRECT answer - just the answer itself with no explanation.
+Do not include reasoning, tables, or formatting. Just the answer.
+
+Context:
+{context}
+
+Question: {query}
+
+Answer (be concise - just the answer, nothing else):"""
+        else:
+            prompt_content = f"""Answer the following question based on the provided context. Be concise and specific.
 
 Context:
 {context}
@@ -220,6 +233,11 @@ Context:
 Question: {query}
 
 Answer:"""
+
+        messages = [
+            {
+                "role": "user",
+                "content": prompt_content
             }
         ]
 
@@ -232,13 +250,14 @@ Answer:"""
             print(f"Error generating answer: {e}")
             return f"Error: {str(e)}"
 
-    def query(self, question: str, top_k: Optional[int] = None) -> Dict[str, Any]:
+    def query(self, question: str, top_k: Optional[int] = None, dataset_name: str = "") -> Dict[str, Any]:
         """
         Main query method - retrieves documents and generates answer.
 
         Args:
             question: User's question
             top_k: Number of documents to retrieve (optional override)
+            dataset_name: Dataset name for prompt customization (NEW)
 
         Returns:
             Dictionary containing:
@@ -253,7 +272,7 @@ Answer:"""
         documents = self.retrieve_documents(question, top_k)
 
         # Generate answer
-        answer = self.generate_answer(question, documents)
+        answer = self.generate_answer(question, documents, dataset_name=dataset_name)
 
         return {
             'response': answer,

@@ -96,7 +96,9 @@ class SimplifiedComparison:
                  # NEW: Method exclusion flags
                  exclude_methods: List[str] = None,
                  # NEW: Dataset specification
-                 dataset_name: str = None):
+                 dataset_name: str = None,
+                 # NEW: Configurable LLM model
+                 llm_model: str = "openai/gpt-oss-20b"):
         """
         Initialize the comparison runner.
 
@@ -130,6 +132,7 @@ class SimplifiedComparison:
             exclude_methods: List of methods to exclude (e.g., ['HyDE', 'RECOMP']) (NEW)
             dataset_name: Dataset type ('hotpotqa', 'musique', '2wikimultihopqa') (NEW)
                          If None, will auto-detect from filename
+            llm_model: LLM model name for LM Studio (NEW)
         """
         self.hotpotqa_path = hotpotqa_path
         self.wikipedia_path = wikipedia_path
@@ -174,6 +177,8 @@ class SimplifiedComparison:
         # NEW: Dataset name and loader
         self.dataset_name = dataset_name
         self.dataset_loader = DatasetLoader()
+        # NEW: Configurable LLM model
+        self.llm_model = llm_model
 
         # Initialize metrics calculator
         self.metrics = ComprehensiveMetrics()
@@ -207,6 +212,7 @@ class SimplifiedComparison:
             print(f"Excluded methods: {', '.join(self.exclude_methods)} (NEW)")
         if self.dataset_name:
             print(f"Dataset type: {self.dataset_name} (NEW)")
+        print(f"LLM model: {self.llm_model} (NEW)")
 
     def load_data(self) -> tuple:
         """
@@ -379,7 +385,7 @@ class SimplifiedComparison:
             try:
                 methods['CRAG'] = CRAGWorkflow(
                     vector_store=vectorstore,
-                    llm_model_name="openai/gpt-oss-20b",  # UPDATED: Changed to user's model
+                    llm_model_name=self.llm_model,  # UPDATED: Changed to user's model
                     embed_model_name="text-embedding-nomic-embed-text-v1.5",
                     api_base="http://127.0.0.1:1234/v1",
                     retriever_top_k=self.crag_top_k
@@ -398,7 +404,7 @@ class SimplifiedComparison:
             try:
                 methods['Regular_RAG'] = RegularRAGWorkflow(
                     vector_store=vectorstore,
-                    llm_model_name="openai/gpt-oss-20b",  # UPDATED: Changed to user's model
+                    llm_model_name=self.llm_model,  # UPDATED: Changed to user's model
                     embed_model_name="text-embedding-nomic-embed-text-v1.5",
                     api_base="http://127.0.0.1:1234/v1",
                     retriever_top_k=self.regular_top_k
@@ -416,7 +422,7 @@ class SimplifiedComparison:
         else:
             try:
                 methods['CompAct'] = IntegratedREARWorkflow(
-                    llm_model_name="openai/gpt-oss-20b",  # UPDATED: Changed to user's model
+                    llm_model_name=self.llm_model,  # UPDATED: Changed to user's model
                     embed_model_name="text-embedding-nomic-embed-text-v1.5",
                     api_base="http://127.0.0.1:1234/v1",
                     use_ollama=False,
@@ -428,12 +434,11 @@ class SimplifiedComparison:
                 )
                 if self.use_compact:
                     print("\n🗜️  Adding CompAct compression to workflow...")
-                    # UPDATED: Use gpt-oss instead of compact-7b to save RAM
                     methods['CompAct'] = add_optimized_compact_to_workflow(
                         methods['CompAct'],
                         verbose=False,
                         use_gguf=False,
-                        model_name="openai/gpt-oss-20b"
+                        model_name=self.llm_model
                     )
                 print("  ✓ CompAct initialized")
             except Exception as e:
@@ -452,7 +457,7 @@ class SimplifiedComparison:
             try:
                 methods['HyDE'] = HyDEWorkflow(
                     vector_store=vectorstore,
-                    llm_model_name="openai/gpt-oss-20b",  # UPDATED: Changed to user's model
+                    llm_model_name=self.llm_model,  # UPDATED: Changed to user's model
                     embed_model_name="text-embedding-nomic-embed-text-v1.5",
                     api_base="http://127.0.0.1:1234/v1",
                     retriever_top_k=self.hyde_top_k,
@@ -474,7 +479,7 @@ class SimplifiedComparison:
             try:
                 methods['RECOMP'] = RECOMPWorkflow(
                     vector_store=vectorstore,
-                    llm_model_name="openai/gpt-oss-20b",
+                    llm_model_name=self.llm_model,
                     embed_model_name="text-embedding-nomic-embed-text-v1.5",
                     api_base="http://127.0.0.1:1234/v1",
                     retriever_top_k=self.recomp_top_k,
@@ -500,7 +505,7 @@ class SimplifiedComparison:
             try:
                 methods['AutoCompressor'] = AutoCompressorWorkflow(
                     vector_store=vectorstore,
-                    llm_model_name="openai/gpt-oss-20b",
+                    llm_model_name=self.llm_model,
                     embed_model_name="text-embedding-nomic-embed-text-v1.5",
                     api_base="http://127.0.0.1:1234/v1",
                     retriever_top_k=self.autocompressor_top_k,
@@ -1062,6 +1067,12 @@ def main():
         choices=['hotpotqa', 'musique', '2wikimultihopqa', None],
         help='Dataset type (NEW). If not specified, will auto-detect from filename. Choices: hotpotqa, musique, 2wikimultihopqa'
     )
+    parser.add_argument(
+        '--llm-model',
+        type=str,
+        default='openai/gpt-oss-20b',
+        help='LLM model name for LM Studio (default: openai/gpt-oss-20b). Examples: openai/gpt-oss-20b, gemma-3-12b-it'
+    )
 
     args = parser.parse_args()
 
@@ -1101,7 +1112,8 @@ def main():
         autocompressor_accumulate=not args.autocompressor_no_accumulate,
         # NEW: Method exclusion
         exclude_methods=args.exclude,
-        dataset_name=args.dataset  # NEW
+        dataset_name=args.dataset,  # NEW
+        llm_model=args.llm_model  # NEW: Configurable LLM model
     )
 
     try:

@@ -372,12 +372,34 @@ def plot_answer_f1_detailed(results: dict, output_dir: Path):
 
 
 def plot_precision_recall_tradeoff(results: dict, output_dir: Path):
-    """Plot precision vs recall trade-off for each method - one figure per dataset."""
+    """Plot precision vs recall trade-off for each method - one figure per dataset.
+
+    Font sizes are set for publication quality when figures are placed at 0.49\\textwidth
+    in an 11pt LaTeX document.
+    """
 
     common_methods = ['Regular_RAG', 'CRAG', 'CompAct', 'RECOMP', 'AutoCompressor']
 
+    # Method display names for cleaner labels
+    method_display_names = {
+        'Regular_RAG': 'Regular RAG',
+        'CRAG': 'CRAG',
+        'CompAct': 'CompAct',
+        'RECOMP': 'RECOMP',
+        'AutoCompressor': 'AutoCompressor'
+    }
+
     for dataset_name, df in results.items():
-        fig, ax = plt.subplots(figsize=(8, 6))
+        # Larger figure for better text scaling in paper
+        fig, ax = plt.subplots(figsize=(6, 5))
+
+        # Set font sizes for 11pt paper compatibility (at 0.49\textwidth)
+        # These will appear ~11pt when scaled to half page width
+        TITLE_SIZE = 16
+        LABEL_SIZE = 14
+        TICK_SIZE = 12
+        ANNOTATION_SIZE = 11
+        LEGEND_SIZE = 11
 
         precisions = []
         recalls = []
@@ -399,16 +421,17 @@ def plot_precision_recall_tradeoff(results: dict, output_dir: Path):
             points.append((recall, precision, method))
 
             ax.scatter(recall, precision,
-                      s=150,
+                      s=200,  # Larger markers
                       color=METHOD_COLORS.get(method, '#95a5a6'),
-                      label=method,
+                      label=method_display_names.get(method, method),
                       edgecolors='black',
-                      linewidths=1)
+                      linewidths=1.5,
+                      zorder=5)
 
         # Second pass: add labels with collision avoidance
         for i, (recall, precision, method) in enumerate(points):
             # Default offset
-            offset_x, offset_y = 5, 5
+            offset_x, offset_y = 8, 8
 
             # Check for nearby points and adjust offset
             for j, (other_recall, other_precision, other_method) in enumerate(points):
@@ -418,19 +441,23 @@ def plot_precision_recall_tradeoff(results: dict, output_dir: Path):
                 if abs(recall - other_recall) < 3 and abs(precision - other_precision) < 3:
                     # Adjust based on relative position
                     if precision <= other_precision:
-                        offset_y = -15  # Place below
+                        offset_y = -18  # Place below
                     else:
-                        offset_y = 10  # Place above
+                        offset_y = 12  # Place above
 
-            ax.annotate(method, (recall, precision),
+            display_name = method_display_names.get(method, method)
+            ax.annotate(display_name, (recall, precision),
                        textcoords="offset points",
                        xytext=(offset_x, offset_y),
-                       fontsize=9)
+                       fontsize=ANNOTATION_SIZE,
+                       fontweight='medium')
 
-        ax.set_xlabel('Recall (%)', fontsize=11)
-        ax.set_ylabel('Precision (%)', fontsize=11)
-        ax.set_title(f'Precision vs Recall - {DATASET_NAMES.get(dataset_name, dataset_name)}', fontsize=12)
-        ax.grid(True, alpha=0.3)
+        ax.set_xlabel('Recall (%)', fontsize=LABEL_SIZE, fontweight='medium')
+        ax.set_ylabel('Precision (%)', fontsize=LABEL_SIZE, fontweight='medium')
+        ax.set_title(f'{DATASET_NAMES.get(dataset_name, dataset_name)}',
+                    fontsize=TITLE_SIZE, fontweight='bold')
+        ax.tick_params(axis='both', which='major', labelsize=TICK_SIZE)
+        ax.grid(True, alpha=0.3, linewidth=0.8)
 
         # Set axis limits
         if precisions and recalls:
@@ -452,16 +479,21 @@ def plot_precision_recall_tradeoff(results: dict, output_dir: Path):
             ax.set_ylim(axis_min, axis_max)
 
             # Add diagonal line (P=R) within the visible range
-            ax.plot([axis_min, axis_max], [axis_min, axis_max], 'k--', alpha=0.3, label='P=R')
+            ax.plot([axis_min, axis_max], [axis_min, axis_max], 'k--',
+                   alpha=0.4, linewidth=1.5, label='P=R')
 
-        ax.legend(loc='best', fontsize=9)
+        # Legend with larger font
+        ax.legend(loc='best', fontsize=LEGEND_SIZE, framealpha=0.9)
 
         plt.tight_layout()
 
         # Create safe filename from dataset name
         safe_name = dataset_name.lower().replace(' ', '_')
-        plt.savefig(output_dir / f"fig_precision_recall_{safe_name}.png", dpi=150)
-        plt.savefig(output_dir / f"fig_precision_recall_{safe_name}.pdf")
+        # Higher DPI for publication quality
+        plt.savefig(output_dir / f"fig_precision_recall_{safe_name}.png",
+                   dpi=300, bbox_inches='tight')
+        plt.savefig(output_dir / f"fig_precision_recall_{safe_name}.pdf",
+                   bbox_inches='tight')
         plt.close()
         print(f"Saved: fig_precision_recall_{safe_name}.png/pdf")
 

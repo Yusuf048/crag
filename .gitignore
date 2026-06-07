@@ -76,3 +76,7 @@ musique/*.json
 *.tmp
 *.temp
 musique/
+
+# Word lock files & generated docx build intermediates
+paper/new_paper/~$*.docx
+paper/new_paper/rag_dergi (1)/main_docx.tex

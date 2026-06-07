@@ -1,0 +1,302 @@
+\section{INTRODUCTION}
+Large Language Models (LLMs) exhibit strong natural language understanding and generation, yet they remain brittle on knowledge-intensive and domain-specific queries due to hallucinations, limited factual grounding, and outdated parametric knowledge. Retrieval-Augmented Generation (RAG) mitigates these limitations by conditioning generation on externally retrieved evidence \citep{lewis2020rag}. In the canonical retrieve--then--generate pipeline, a retriever selects the top-$k$ passages from a corpus and the generator produces an answer using the concatenated query and retrieved context \citep{gao2023rag_survey}.
+
+Despite broad adoption, naive RAG suffers from a \emph{context bottleneck}. Multi-hop question answering (QA) frequently requires aggregating complementary facts distributed across multiple passages; retrieving more passages can improve coverage but often injects distractors, redundancy, and conflicting statements. As context length increases, attention is diluted across irrelevant tokens and models exhibit the ``lost-in-the-middle'' degradation, where salient evidence positioned away from the ends of the prompt is underutilized \citep{liu2023lost}. Moreover, long contexts impose substantial latency and cost, limiting RAG scalability.
+
+A growing body of work therefore targets \emph{context quality} and \emph{context efficiency}. Two dominant approaches are: (i) \textbf{retrieval correction / filtering}, which attempts to prevent ``garbage-in, garbage-out'' by grading or pruning retrieved items before generation (e.g., Corrective RAG), and (ii) \textbf{context compression}, which aims to maximize information density within a fixed token budget via token-, sentence-, document-, or embedding-level compression \citep{jiang2023llmlingua,xu2024recomp,yoon2024compact,chevalier2023autocompressor}. While these methods are typically validated in isolation, there is still limited evidence about how they compare under a \emph{controlled} experimental design for \emph{multi-hop reasoning} when using \emph{off-the-shelf} (non-finetuned) generators---a common deployment setting where retraining is infeasible.
+
+\paragraph{Contributions.}
+This work provides an independent and controlled comparative study of context compression and corrective retrieval mechanisms for multi-hop QA. Concretely:
+\begin{itemize}
+    \item We benchmark five pipelines---\textbf{Regular RAG} (baseline), \textbf{CRAG}, \textbf{RECOMP}, \textbf{CompAct}, and \textbf{AutoCompressor}---under a shared retrieval backbone and a shared off-the-shelf generator, isolating the effect of the \emph{context optimization} stage.
+    \item We evaluate on three multi-hop datasets with distinct reasoning characteristics and difficulty profiles: \textbf{HotpotQA}, \textbf{2WikiMultihopQA}, and \textbf{MuSiQue}.
+    \item Beyond accuracy metrics, we analyze \textbf{runtime--quality trade-offs} to clarify which approaches are preferable under latency constraints.
+\end{itemize}
+
+% \subsection{Retrieval-Augmented Generation}
+% \begin{figure}[htbp]
+%     \centering
+%     \includegraphics[width=1\linewidth]{BiLSTM Context-Query Flow-2026-01-29-170735.png}
+%     \caption{Figure of RAG Systems}
+%     \label{fig:rag}
+% \end{figure}
+% \begin{figure}[htbp]
+%     \centering
+%     \includegraphics[width=1\linewidth]{Compressed-only.png}
+%     \caption{Figure of Compressed RAG Systems}
+%     \label{fig:compressed_rag}
+% \end{figure}
+% !!!BGM Bu iki figür bir figürün alt figürleri olabilir. (a) (b) şeklinde. farklılaşmayı daha net göstermek adına. 
+% \begin{figure}[h]
+%     \centering
+%     \includegraphics[width=0.5\textwidth]{example-image} % Replace with actual figure
+%     \caption{a) Sample Figure and Caption for the Article, b) Sample Figure and Caption for the Article}
+%     \label{fig:sample}
+% \end{figure}
+
+% RAGI anlatan bir şekil çiz. 
+% Retrieval tarafındaki literatür.
+% RAGı kısaca anlat.
+% Retrieval tarafına odaklandık
+% Retrieval tarafındaki çalışmaları anlat.
+% Hyde kullanıldı ama karşılaştırmaya uymadığı için kümeye girmedi.
+% Başka birkaç yöntem daha anlatılmalı. (15 tane metot) bizim karşılaştırmaya uyan En yakın olanları belirt.
+
+% Retrieval-Augmented Generation (RAG) has emerged as a powerful paradigm for enhancing large language models with external knowledge. The standard RAG pipeline follows a retrieve-then-generate pattern~\cite{gao2023rag_survey}: given a query, relevant documents are retrieved from a corpus using dense retrieval, and these documents are concatenated with the query to form the input context for generation. Since the foundational work by Lewis et al. \cite{lewis2020rag}, significant research has focused on improving the quality and efficiency of retrieved contexts. 
+
+% While Figure \ref{fig:rag}.a shows the naive RAG systems that are generally used, the retrieval process can be improved by using techniques such as context compression. Figure \ref{fig:rag}.b shows the technique used to improve the retrieved context. After the chunks are retrieved from the vector database, different compression methods may be used to improve the retrieval process. These are generally token=level, sentence and document- level, and embedding-level compressions.
+
+% \subsection{Context Compression Methods}
+
+% A major challenge in RAG systems is the computational and accuracy cost of processing long retrieved contexts. RAG performance can be interpreted through an information-theoretic lens: the generator receives a limited-capacity channel (the context window) and must recover an answer-relevant signal from retrieved evidence plus noise. In multi-hop QA, the relevant signal is typically sparse and distributed, so naive concatenation yields a low signal-to-noise ratio and increases the probability that attention is allocated to distractors. Context optimization methods attempt to increase the mutual information between the input context and the correct answer under a fixed budget. Several approaches have been proposed to compress retrieved documents before feeding them to the language model.
+
+% \textbf{Token-level Compression:} LLMLingua \cite{jiang2023llmlingua} introduced a coarse-to-fine prompt compression method that uses perplexity-based token selection to achieve up to 20x compression with minimal performance loss. LongLLMLingua \cite{jiang2023longllmlingua} extended this approach for long-context scenarios, specifically addressing the ``lost in the middle'' phenomenon identified by Liu et al. \cite{liu2023lost}, where language models struggle to utilize information positioned in the middle of long contexts. Selective Context \cite{li2023selective} proposed pruning redundant tokens based on self-information, achieving 50\% context reduction while maintaining downstream task performance.
+
+% \textbf{Sentence and Document-level Compression:} RECOMP \cite{xu2024recomp} introduced both extractive and abstractive compressors that summarize retrieved documents before integration with the language model. The extractive variant selects relevant sentences based on similarity scores, while the abstractive variant generates concise summaries synthesizing information from multiple documents. \textbf{This method is one of the more suitable methods for our comparison of improving the retrieved documents by compression, since it compresses and compacts the retrieved documents for a more efficient and accurate result.}
+% % \textbf{In our test we used the extractive compressor as that is the method usually used for testing(bu doğru mu). This study does not focus on improving the retrieval process, they rather focus on further optimizing the already retrieved documents by compressing. This method is one of the more suitable methods for our comparison of improving the retrieved documents by compression, since it does compress and compact the retrieved documents for a more efficient and accurate result.(This may be wrong??)}
+% CompAct \cite{yoon2024compact} proposed an autoregressive approach that iteratively updates the relevant context after processing each document portion, enabling more dynamic compression for complex queries. \textbf{This study is also suitable for comparison as it compressess the retrieved documents while making sure to improve or at the least not lose any accuracy while being efficient with retrieval.} FILCO \cite{wang2023filco} trained context filtering models using lexical and information-theoretic signals, demonstrating up to 64\% reduction in hallucinations while maintaining answer quality. This method filters out irrelevant information to target accurate results given by retrieval. The method reduces the size of the retrieved context while preventing accuracy loss at the cost of resource and time spent for finetuning.
+
+% \textbf{Embedding-level Compression:} More aggressive compression approaches encode entire documents into compact representations. AutoCompressor \cite{chevalier2023autocompressor} adapts LMs to compress long contexts into summary vectors that serve as soft prompts, enabling efficient processing of sequences up to 30,720 tokens. 
+% %uses finetuned OPT and Llama-2 models
+% \textbf{The paper shows that the complexity and token number can be increased by using this method. We use this method in our comparison as it is used by the other methods for comparing their performance, furthermore, this method uses a similar approach to those that improve context efficiency and accuracy by compressing the retrieved documents.} The In-context Autoencoder (ICAE) \cite{ge2024icae} uses a LoRA-adapted encoder to compress contexts into 128 memory slots, achieving 4x compression while introducing only 1\% additional parameters. \textbf{This autocompressor model builds upon the Autocompressor introduced by \cite{chevalier2023autocompressor} and is pretrained using autoencoding and language modeling objectives.} Most recently, xRAG \cite{cheng2024xrag} proposed extreme compression by representing each retrieved document as a single embedding token through modality fusion, reducing computational costs by a factor of 3.53 while maintaining competitive performance.
+
+\section{BACKGROUND: CONTEXT COMPRESSION IN RAG}
+RAG performance can be interpreted through an information-theoretic lens: the generator receives a limited-capacity channel (the context window) and must recover an answer-relevant signal from retrieved evidence plus noise. In multi-hop QA, the relevant signal is typically sparse and distributed, so naive concatenation yields a low signal-to-noise ratio and increases the probability that attention is allocated to distractors. Context optimization methods attempt to increase the mutual information between the input context and the correct answer under a fixed budget.
+
+\subsection{Compression Taxonomy}
+\textbf{Token-level compression} prunes tokens that contribute little to answering, aiming to preserve answer-critical tokens while reducing length \citep{jiang2023llmlingua,jiang2023longllmlingua,li2023selective}.  
+\textbf{Sentence/document-level compression} selects or summarizes evidence units, yielding a shorter, higher-density context. RECOMP operationalizes this via extractive selection or abstractive synthesis \citep{xu2024recomp}.  
+\textbf{Embedding-level compression} represents long evidence as compact latent vectors (soft prompts / memory tokens). AutoCompressor is a representative approach that distills long contexts into summary vectors to enable conditioning on substantially longer evidence without exceeding token limits \citep{chevalier2023autocompressor}.  
+\textbf{Iterative / dynamic compression} methods (e.g., CompAct) update the retained context as documents are processed, targeting multi-hop compositionality by maintaining an evolving compressed state \citep{yoon2024compact}.
+
+\section{DATASETS}
+We evaluate on three benchmark multi-hop QA datasets drawn from Wikipedia-based evidence, chosen to span different reasoning demands and shortcut susceptibility.
+
+\begin{table}[h]
+\centering
+\caption{Statistical comparison of evaluation datasets.}
+\label{tab:dataset_comparison_rewrite}
+\begin{tabularx}{\textwidth}{|l|c|c|c|l|X|}
+\hline
+\textbf{Dataset} & \textbf{Size (Q)} & \textbf{Hops} & \textbf{Domain} & \textbf{Difficulty} & \textbf{Key characteristics} \\ \hline
+HotpotQA \citep{yang2018hotpotqa} & $\sim$113k & $\approx 2$ & Wikipedia & Moderate &
+Bridge + comparison questions; supporting-fact supervision; known shortcut potential. \\ \hline
+2WikiMultihopQA \citep{ho2020wikimultihop} & $\sim$192k & $2$--$4$ & Wikipedia & High &
+Four reasoning types (inference, compositional, comparison, bridge); explicit reasoning path annotations. \\ \hline
+MuSiQue \citep{trivedi2022musique} & $\sim$25k & $2$--$4$ & Wikipedia & High &
+Constructed to reduce shortcut exploitation via composed multi-hop questions and ``disconnected'' variants. \\ \hline
+\end{tabularx}
+\end{table}
+
+% Optional: dataset examples figure placeholder (replace with real examples)
+\begin{figure}[h]
+    \centering
+    % \subfloat[HotpotQA example]{\includegraphics[width=0.32\textwidth]{hotpot_example.pdf}}
+    % \subfloat[2WikiMultihopQA example]{\includegraphics[width=0.32\textwidth]{2wiki_example.pdf}}
+    % \subfloat[MuSiQue example]{\includegraphics[width=0.32\textwidth]{musique_example.pdf}}
+    \caption{Illustrative examples from each dataset (to be populated with representative question--evidence--answer triples).}
+    \label{fig:dataset_examples}
+\end{figure}
+
+\section{METHODOLOGY}
+\subsection{Experimental Design Principles}
+Our goal is to quantify the impact of \emph{context optimization} mechanisms in RAG under realistic deployment constraints. We therefore adopt three design principles:
+
+\paragraph{(P1) Controlled backbone.}
+All methods share the same vector store, embedding model, chunking/indexing configuration, and retrieval hyperparameters (top-$k$), such that observed differences can be attributed primarily to the compression/correction stage rather than retriever idiosyncrasies.
+
+\paragraph{(P2) Off-the-shelf generation.}
+We use a general-purpose LLM without dataset-specific finetuning as the generator for all pipelines, reflecting practical settings where training compute or labeled data are unavailable.
+
+\paragraph{(P3) Multi-metric evaluation.}
+Because multi-hop QA performance is sensitive to both lexical overlap and semantic adequacy, we report a suite of complementary metrics (Exact Match, token-level F1, BLEU-4, ROUGE-L, SacreBLEU, and BERTScore) and additionally measure runtime to characterize quality--latency trade-offs.
+
+\subsection{System Architecture and Tooling}
+We implemented a modular RAG evaluation harness with standardized interfaces for retrieval, compression/correction, and generation.
+\begin{itemize}
+    \item \textbf{Orchestration:} LangChain is used for composable retrieval and generation steps; LangGraph manages stateful workflows and conditional branching (required by CRAG-style decision logic).
+    \item \textbf{Vector store and embeddings:} ChromaDB provides persistent vector storage; Nomic-embed-text-v1.5 is used for dense embeddings and cosine similarity retrieval.
+    \item \textbf{Local inference:} All LLM inference is executed locally via LM Studio for reproducibility. The primary generator/evaluator is \texttt{gpt-oss-20b}; we also tested \texttt{Gemma-3-12b-it}, but \texttt{gpt-oss-20b} yielded stronger overall results in our setting.
+\end{itemize}
+
+\subsection{Pipelines Compared}
+Let $\mathcal{D}=\{d_1,\dots,d_k\}$ be the top-$k$ retrieved passages for query $q$ under a fixed retriever. Each method defines a transformation $T(\mathcal{D},q)$ that produces the final context $c$ provided to the generator.
+
+\paragraph{Baseline: Regular RAG.}
+Regular RAG uses direct concatenation:
+\[
+c \;=\; [q;\; d_1;\dots; d_k],
+\]
+with $k=8$ by default. This baseline estimates the performance of a standard deployable RAG system without context refinement.
+
+\paragraph{CRAG (Corrective RAG).}
+CRAG adds a lightweight \emph{retrieval evaluator} that grades each retrieved passage with respect to the query. Operationally, CRAG implements a gating function $g(d_i,q)\in\{\textit{Correct},\textit{Ambiguous},\textit{Incorrect}\}$ and filters or triggers fallback behaviors based on aggregate quality. In our implementation, low-confidence retrieval can lead to stricter filtering of passages to reduce spurious evidence reaching the generator.
+
+\paragraph{RECOMP (Retrieval-Augmented Compression).}
+RECOMP applies sentence/document-level compression to increase information density. We use the extractive compressor configuration (sentence selection) to preserve factuality and minimize summarization drift:
+\[
+c \;=\; [q;\; \textsc{SelectSentences}(\mathcal{D},q)],
+\]
+where selection is guided by relevance scoring to retain the minimal subset of sentences sufficient for answering.
+
+\paragraph{CompAct.}
+CompAct performs iterative context condensation, maintaining a compressed state as evidence is processed. Conceptually, it implements a recurrent update:
+\[
+s_{t} = f(s_{t-1}, d_t, q),
+\quad c = \textsc{Decode}(s_k),
+\]
+where $s_t$ is a compact representation of accumulated evidence. Although the original work provides finetuned components, we standardize generation by using the same off-the-shelf generator; when provided compressors under CompAct, we found that using a shared generator was more stable in our environment.
+
+\paragraph{AutoCompressor.}
+AutoCompressor performs embedding-level compression by distilling long evidence into compact ``summary vectors'' (soft prompts). Rather than expanding the prompt with raw passages, it conditions the generator on a small set of learned memory tokens:
+\[
+c \;=\; [q;\; \textsc{MemoryTokens}(\mathcal{D},q)].
+\]
+This explicitly targets the context bottleneck by shifting capacity from raw-token bandwidth to latent conditioning, often yielding higher robustness to noisy retrieval when the compressor successfully preserves answer-bearing evidence.
+
+\subsection{Evaluation Metrics}
+We report:
+\begin{itemize}
+    \item \textbf{Answer EM} and \textbf{Answer F1} (standard HotpotQA-style normalization and token overlap),
+    \item \textbf{BLEU-4}, \textbf{ROUGE-L}, and \textbf{SacreBLEU} for n-gram and subsequence overlap,
+    \item \textbf{BERTScore} for semantic similarity under contextual embeddings.
+\end{itemize}
+To characterize operational cost, we additionally measure average \textbf{runtime per question} and compute an \textbf{efficiency ratio} (F1 points per second).
+
+\section{RESULTS AND DISCUSSION}
+Table~\ref{tab:main_results} summarizes performance across datasets and methods. Three consistent patterns emerge.
+
+\paragraph{(1) Naive concatenation is systematically disadvantaged in multi-hop settings.}
+Regular RAG is worst or near-worst on all datasets. This aligns with the context bottleneck hypothesis: increasing $k$ increases coverage but also increases distractor mass, thereby reducing the effective signal-to-noise ratio presented to the generator. The degradation is especially pronounced on harder benchmarks where evidence chains are longer and more heterogeneous (notably 2WikiMultihopQA).
+
+\paragraph{(2) Compression dominates correction when using off-the-shelf generators.}
+Across datasets, compression-centric methods (AutoCompressor and RECOMP in particular) consistently outperform Regular RAG. This suggests that, under non-finetuned generators, \emph{improving evidence density} yields more reliable gains than attempting to \emph{gate} retrieval through an evaluator that may be miscalibrated. In multi-hop QA, an overly aggressive filter can eliminate a necessary hop; conversely, compression can preserve multiple hops while reducing redundancy and distractors.
+
+\paragraph{(3) AutoCompressor is the most accurate, while RECOMP is the most efficient.}
+AutoCompressor achieves the strongest overall accuracy (e.g., highest F1 on all three datasets in our results), indicating that embedding-level compression can preserve answer-critical content while substantially reducing prompt-length pressure. RECOMP yields the best F1/time ratios in Table~\ref{tab:time_performance_detailed}, reflecting a favorable trade-off: it improves accuracy over Regular RAG while remaining computationally light. In latency-sensitive deployments, this profile can be preferable to heavier compression or corrective pipelines.
+
+\paragraph{Why might CRAG underperform here?}
+Although CRAG is designed to reduce hallucinations by preventing low-quality retrieval from reaching the generator, its effectiveness depends on accurate and stable document grading. In multi-hop QA, relevance is \emph{conditional}: a passage can be uninformative in isolation yet essential as a bridge entity for the next hop. If the evaluator is not explicitly trained to recognize bridge utility, it may down-rank or remove crucial intermediate evidence. Additionally, CRAG introduces extra inference steps (grading, branching, potential fallback), which explains its higher runtime without commensurate accuracy gains in our setting.
+
+\paragraph{Why is 2WikiMultihopQA markedly harder?}
+Our results show substantially lower absolute scores on 2WikiMultihopQA. A plausible explanation is that its question taxonomy (inference/compositional/bridge/comparison) and annotated reasoning paths impose stricter requirements on intermediate correctness: failure at any hop collapses the final answer. This amplifies error compounding in both retrieval and generation, making context density improvements necessary but not always sufficient.
+
+\paragraph{Runtime--quality trade-offs.}
+Table~\ref{tab:time_performance_detailed} highlights a practical deployment consideration: higher accuracy often incurs additional latency. AutoCompressor yields the best quality but at a higher per-query cost; RECOMP provides a strong Pareto point, improving accuracy with minimal overhead and achieving the best efficiency ratios.
+
+\section{CONCLUSION AND FUTURE WORK}
+This study provides a controlled comparison of context optimization strategies for multi-hop RAG using off-the-shelf LLMs. Two conclusions are strongly supported by our empirical results.
+
+First, \textbf{context compression is a reliably effective intervention} for multi-hop QA: relative to naive concatenation, compression methods substantially improve answer quality across datasets, consistent with the hypothesis that multi-hop RAG is primarily constrained by evidence density and attention allocation under bounded context windows.
+
+Second, \textbf{the choice of method should be driven by deployment constraints}. AutoCompressor offers the strongest overall accuracy and precision, indicating that clean, compact latent conditioning can be more valuable than maximizing raw evidence coverage. RECOMP, in contrast, delivers the best efficiency (F1 per second), making it attractive for real-time or high-throughput systems.
+
+Our findings also suggest that \textbf{corrective filtering is not universally beneficial} in multi-hop settings when the evaluator is not explicitly calibrated for bridge utility and hop-dependence. This divergence from prior reports underscores the importance of independent evaluation under controlled backbones and realistic (non-finetuned) generators.
+
+\paragraph{Future directions.}
+Promising next steps include (i) hybrid pipelines that combine lightweight compression with hop-aware relevance modeling, (ii) explicit query decomposition and iterative retrieval to reduce error compounding, (iii) improved evaluators for corrective methods trained to recognize bridge passages, and (iv) targeted finetuning of compressors (rather than generators) to reduce latency while preserving accuracy, especially on challenging benchmarks such as 2WikiMultihopQA.
+
+
+% \subsection{Methodology and Implemented Techniques}
+% We implemented and compared four distinct retrieval-augmented generation strategies, ranging from baseline approaches to advanced compression and correction mechanisms.
+
+% The baseline RAG method follows a standard ``Retrieve-then-Generate'' pipeline. It retrieves the top-$k$ (default $k=8$) most similar documents from the ChromaDB vector store using cosine similarity and uses them in the context window of the LLM. This serves as a control group to measure the incremental gains of advanced methods.
+
+% We also tried Hyde (Hypothetical Document Embeddings) to improve retrieval recall. Instead of embedding the raw query, the system first generates a hypothetical answer using the LLM. This hypothetical document is then embedded and used to query the vector store. However, this method used was different than improving the retrieved context such as the other methods we used and therefore not suitable for our study, which was to improve the retrieval process by compressing or correcting the context.
+
+% We implemented \textbf{CRAG} to address the ``garbage-in, garbage-out'' problem. This module introduces a lightweight retrieval evaluator that assesses the relevance of retrieved documents before generation.
+% \begin{itemize}
+%     \item \textbf{Evaluation}: The evaluator grades documents as \textit{Correct}, \textit{Ambiguous}, or \textit{Incorrect}.
+%     \item \textbf{Action}: Based on the confidence score, the system triggers different actions. If retrieval quality is low, the system is designed to fall back to a web search or filter out irrelevant documents, ensuring the generator is not hallucinating based on false premises.
+% \end{itemize}
+
+% To mitigate the noise and context-window limitations inherent in retrieving multiple documents, we used compression techniques:
+
+% \begin{itemize}
+%     \item \textbf{RECOMP (Retrieval-Augmented Compression)}: We utilized an extractive and abstractive compression approach. Rather than feeding full documents, the system trains a compressor to select or synthesize only the sentences necessary to answer the query, significantly reducing the token count while maintaining information density.
+%     \item \textbf{AutoCompressors \& CompAct}: We employed soft-prompt compression techniques where long contexts are distilled into compact ``summary vectors.'' These summary vectors act as soft prompts for the LLM, allowing the model to condition on extensive retrieved information without exhausting the context window. This method specifically targets the efficiency-accuracy trade-off, aiming to maintain high reasoning performance with lower latency.
+% \end{itemize}
+
+% Using these techniques, we compared the answers using the same general purpose LLM. For CompAct, the authors of that study have provided a finetuned Llama-8 model. We tried the finetuned LLM for compressing the context as they have done in their study however, even though it was specifically finetuned for these datasets, the results were worse; so we used the same general purpose LLM gpt-oss-20b.
+
+Table:
+% \begin{table}[h]
+% \centering
+% \caption{Statistical Comparison of HotpotQA, 2WikiMultihopQA, and MuSiQue Datasets}
+% \label{tab:dataset_comparison}
+% % \resizebox{\textwidth}{!}{%
+% %\begin{tabularx}{\textwidth}{|l|c|c|c|c|p|{5cm}}
+% \begin{tabularx}{\textwidth}{|l|c|c|c|l|X|}
+% \hline
+% \textbf{Dataset} & \textbf{Size (Questions)} & \textbf{Avg. Hops} & \textbf{Domain} & \textbf{Difficulty} & \textbf{Key Characteristics} \\ \hline
+% HotpotQA & $\sim$113,000 & 2 & Wikipedia & Moderate & Comparison \& Bridge questions; often solvable via shortcuts; provides supporting fact supervision. \\ \hline
+% 2WikiMultihopQA & $\sim$192,000 & 2-4 & Wikipedia & High & 4 reasoning types (Inference, Compositional, Comparison, Bridge); explicit reasoning path annotations; larger scale. \\ \hline
+% MuSiQue & $\sim$25,000 & 2-4 & Wikipedia & Very High & Constructed to minimize disconnected reasoning shortcuts; highly connected questions requiring strict sequential reasoning. \\ \hline
+% \end{tabularx}
+% \end{table}
+
+% \begin{figure}[htbp]
+%     \centering
+%     \begin{tikzpicture}[
+%         node distance=0.8cm, % Increased distance for labels
+%         % Define a standard black and white box style
+%         boxstyle/.style={
+%             draw=black,            % Black border
+%             line width=0.8pt,      % Standard thickness
+%             rounded corners,       % Slight rounding looks professional
+%             text width=14cm,       % Fixed width
+%             align=left,            % Left align text inside
+%             inner sep=12pt,        % Padding inside box
+%             font=\small            % Small font for content
+%         },
+%         % Define style for the labels below the boxes
+%         labelstyle/.style={
+%             font=\bfseries\normalsize, 
+%             anchor=north           % Anchor to top of label
+%         }
+%     ]
+
+%     % --- (a) HotpotQA Box ---
+%     \node[boxstyle] (hotpot) {
+%         \textbf{Question:} Which film starring \textit{Humphrey Bogart} had a director who was born in \textit{1899}? \\
+%         \vspace{0.2cm}
+%         \textbf{Reasoning Chain:} \\
+%         1. \textit{The Big Sleep} (1946) stars Humphrey Bogart. $\rightarrow$ Director: \textbf{Howard Hawks}. \\
+%         2. \textit{Howard Hawks} was born in \textbf{1896} (Incorrect). \\
+%         3. \textit{Casablanca} (1942) stars Humphrey Bogart. $\rightarrow$ Director: \textbf{Michael Curtiz}. \\
+%         4. \textit{Michael Curtiz} was born in \textbf{1886} (Incorrect). \\
+%         \textit{... (Search continues until match found)}
+%     };
+%     % Label (a) positioned below the Hotpot box
+%     \node[labelstyle] (labelA) at (hotpot.south) [yshift=-2mm] {(a) HotpotQA (Bridge Type)};
+
+%     % --- (b) 2WikiMultihopQA Box ---
+%     \node[boxstyle, below=of labelA, yshift=-0.5cm] (wiki) {
+%         \textbf{Question:} Who is the maternal grandfather of the director of \textit{Interstellar}? \\
+%         \vspace{0.2cm}
+%         \textbf{Reasoning Chain (Explicit Path):} \\
+%         1. \textbf{Identify Director:} The director of \textit{Interstellar} is \textbf{Christopher Nolan}. \\
+%         2. \textbf{Identify Mother:} Christopher Nolan's mother is \textbf{Brenda Nolan}. \\
+%         3. \textbf{Identify Father of Mother:} Brenda Nolan's father is \textbf{G. H. Jensen}. \\
+%         \textbf{Answer:} G. H. Jensen
+%     };
+%     % Label (b) positioned below the Wiki box
+%     \node[labelstyle] (labelB) at (wiki.south) [yshift=-2mm] {(b) 2WikiMultihopQA (Compositional)};
+
+%     % --- (c) MuSiQue Box ---
+%     \node[boxstyle, below=of labelB, yshift=-0.5cm] (musique) {
+%         \textbf{Question:} In which continent is the country located that contains the birthplace of the founder of \textit{Spotify}? \\
+%         \vspace{0.2cm}
+%         \textbf{Reasoning Chain (Connected/Hard):} \\
+%         1. \textbf{Hop 1:} The founder of Spotify is \textbf{Daniel Ek}. \\
+%         2. \textbf{Hop 2:} Daniel Ek was born in \textbf{Stockholm}. \\
+%         3. \textbf{Hop 3:} Stockholm is located in \textbf{Sweden}. \\
+%         4. \textbf{Hop 4:} Sweden is located in \textbf{Europe}.
+%     };
+%     % Label (c) positioned below the MuSiQue box
+%     \node[labelstyle] (labelC) at (musique.south) [yshift=-2mm] {(c) MuSiQue (Connected Reasoning)};
+
+%     \end{tikzpicture}
+%     \caption{Examples of reasoning chains across the three datasets. Note the increasing complexity and strictness of connection from (a) to (c).}
+%     \label{fig:dataset_examples}
+% \end{figure}

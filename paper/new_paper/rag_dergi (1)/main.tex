@@ -302,7 +302,7 @@ We used three benchmark multi-hop QA datasets for fair comparison. They were con
 
 \begin{table}[h]
 \centering
-\caption{Comparison of the evaluation datasets. ``Difficulty'' reflects both dataset design (hop count, question-type taxonomy, and shortcut-resistance) and the empirical mean Answer F1 across all methods in our experiments (HotpotQA 27.6\%, MuSiQue 19.2\%, 2WikiMultihopQA 7.6\%; Section~\ref{subsec:results}). ``Size (Q)'' is the full benchmark size; we evaluate a fixed sample of 200 questions per dataset.}
+\caption{Comparison of the evaluation datasets. The Difficulty rating reflects dataset design and the empirical mean Answer F1 across methods (Section~\ref{subsec:results}); Size~(Q) is the full benchmark size, of which we evaluate 200 questions per dataset.}
 \label{tab:dataset_comparison_rewrite}
 \begin{tabularx}{\textwidth}{|l|c|c|c|l|X|}
 \hline
@@ -418,49 +418,9 @@ where $s_t$ is the accumulated summary after segment $t$ and $s_m$ is the final 
 \subsection{Implementation, Configuration, and Reproducibility}
 \label{subsec:reimpl}
 
-To support reproducibility, Table~\ref{tab:config} lists the shared configuration used across all pipelines. Retrieval, chunking, embeddings, and the generator are held fixed so that observed differences are attributable to the context-optimization stage. The reported runtime is the end-to-end wall-clock time per question (retrieval, context optimization, and generation), measured with the system clock and averaged over the 200 evaluated questions of each dataset on the hardware listed in Table~\ref{tab:config}. We did not fix a global random seed during inference; the baseline and CRAG generate with temperature $0$ (near-deterministic), whereas the compression methods use temperature $0.3$ for their summarization/generation steps and therefore carry mild sampling variance. To quantify this, all confidence intervals and significance tests in Section~\ref{subsec:results} are computed over the per-question scores with a fixed analysis seed (10,000 bootstrap resamples), and we report effect sizes alongside $p$-values so that small differences are not over-interpreted.
+All pipelines share a fixed backbone so that observed differences are attributable to the context-optimization stage. We use Nomic-embed-text-v1.5 embeddings (cosine similarity) with a persistent ChromaDB store; documents are chunked into 250-token passages with no overlap, and every method retrieves the same top-$k=8$ passages. Generation uses gpt-oss-20b served locally via LM~Studio (Gemma-3-12b-it is used only for the model-selection comparison in Table~\ref{tab:model_comparison_all}), with temperature $0$ for the baseline and CRAG (near-deterministic) and $0.3$ for the compression methods' summarization/generation steps. Method-specific settings are: RECOMP selects the top-$5$ sentences by relevance; AutoCompressor uses 512-word segments with an accumulated $\sim$50-word summary; and CompAct performs completeness-gated iterative condensation (at most six iterations). We evaluate a fixed sample of 200 questions per dataset and report runtime as the end-to-end wall-clock time per question (retrieval, optimization, and generation), averaged over those 200 questions and measured on a MacBook~Pro (Apple~M4~Pro, 12 cores, 24\,GB RAM, macOS~15.6). We did not fix a global random seed during inference; to bound the resulting variance, all confidence intervals and significance tests in Section~\ref{subsec:results} are computed over per-question scores with a fixed analysis seed (10{,}000 bootstrap resamples), and we report effect sizes alongside $p$-values so that small differences are not over-interpreted.
 
-\begin{table}[t]
-\centering
-\small
-\caption{Shared experimental configuration.}
-\label{tab:config}
-\begin{tabularx}{\columnwidth}{|l|X|}
-\hline
-\textbf{Component} & \textbf{Setting} \\ \hline
-Generator (LLM) & gpt-oss-20b, run locally via LM Studio; Gemma-3-12b-it used only for model selection (Table~\ref{tab:model_comparison_all}) \\ \hline
-Embedding model & nomic-embed-text-v1.5, cosine similarity \\ \hline
-Vector store & ChromaDB (persistent) \\ \hline
-Chunking & 250 tokens, no overlap \\ \hline
-Retrieval depth & top-$k=8$ (shared by all pipelines) \\ \hline
-RECOMP & extractive; top-$5$ sentences by relevance \\ \hline
-AutoCompressor & 512-word segments, $\sim$50-word accumulated summary \\ \hline
-CompAct & iterative, completeness-gated condensation (max 6 iterations) \\ \hline
-Generation temperature & $0.0$ (baseline, CRAG); $0.3$ (compression steps) \\ \hline
-Evaluation sample & 200 questions per dataset \\ \hline
-Inference seed & not fixed (see text); analysis uses a fixed seed \\ \hline
-Hardware & MacBook Pro, Apple M4 Pro (12 cores), 24\,GB RAM, macOS 15.6 \\ \hline
-Runtime metric & wall-clock s/question (retrieval+optimization+generation), mean over 200 Q \\ \hline
-\end{tabularx}
-\end{table}
-
-All five pipelines are our own re-implementations under this shared backbone rather than the authors' original released systems; Table~\ref{tab:reimpl} summarizes each implementation and how it relates to the original. Two choices follow directly from our off-the-shelf, non-finetuned deployment scenario and are worth highlighting. First, the original AutoCompressor and CompAct rely on \emph{finetuned} components (learned summary-vector models and a trained compressor, respectively); to honor the no-finetuning constraint we drive both with the shared gpt-oss-20b generator, so ``AutoCompressor'' here denotes accumulative text-level segment summarization rather than latent soft-prompt compression. Second, for RECOMP we use a general-purpose sentence encoder (all-MiniLM-L6-v2) for extractive selection in place of the original trained dual-encoder. These substitutions trade a degree of fidelity to the original systems for a uniform, retraining-free comparison; we therefore frame our conclusions in terms of \emph{compression strategies} realized with off-the-shelf components, not as reproductions of the original published models.
-
-\begin{table}[t]
-\centering
-\small
-\caption{Implementation status of each method relative to the original work.}
-\label{tab:reimpl}
-\begin{tabularx}{\columnwidth}{|l|l|X|}
-\hline
-\textbf{Method} & \textbf{Backbone} & \textbf{Relation to original} \\ \hline
-Regular RAG & gpt-oss-20b & Re-implemented baseline; concatenates top-8 chunks. \\ \hline
-CRAG & gpt-oss-20b (+web) & Re-implemented with LLM-based relevance grading and query-transform/web-search fallback, in place of the original trained evaluator. \\ \hline
-RECOMP & MiniLM + gpt-oss-20b & Extractive re-implementation; sentence scoring via all-MiniLM-L6-v2 instead of the original trained dual-encoder compressor. \\ \hline
-CompAct & gpt-oss-20b & Re-implemented iterative condensation driven by the shared generator rather than the original finetuned compressor. \\ \hline
-AutoCompressor & gpt-oss-20b & Accumulative segment summarization at the text level; approximates the original soft-prompt method without finetuning. \\ \hline
-\end{tabularx}
-\end{table}
+All five pipelines are our own re-implementations under this shared backbone rather than the authors' original released systems. Regular RAG concatenates the top-8 chunks; CRAG performs LLM-based relevance grading with a query-transformation and web-search fallback (in place of the original trained evaluator); and RECOMP applies extractive compression, scoring sentences with a general-purpose encoder (all-MiniLM-L6-v2) rather than the original trained dual-encoder. Two further choices follow directly from our off-the-shelf, non-finetuned scenario: the original AutoCompressor and CompAct rely on \emph{finetuned} components (a learned summary-vector model and a trained compressor, respectively), so to honor the no-finetuning constraint we drive both with the shared gpt-oss-20b generator. Consequently, ``AutoCompressor'' here denotes accumulative text-level segment summarization rather than latent soft-prompt compression. These substitutions trade a degree of fidelity to the original systems for a uniform, retraining-free comparison; we therefore frame our conclusions in terms of \emph{compression strategies} realized with off-the-shelf components, not as reproductions of the original published models.
 
 \subsection{Metrics}
 Performance was evaluated along two dimensions: answer quality and operational efficiency. All text-based metrics were computed on normalized outputs following the HotpotQA evaluation protocol, including lowercasing, removal of punctuation and articles, and whitespace normalization prior to scoring.
@@ -589,7 +549,7 @@ To establish whether these differences are reliable rather than artifacts of a f
 \centering
 \small
 \setlength{\tabcolsep}{4pt}
-\caption{Paired significance versus the Regular RAG baseline on shared questions. $\Delta$F1 in points; Cohen's $d$ and Cliff's $\delta$ computed on paired F1; Wilcoxon signed-rank ($p$, F1) and McNemar ($p$, EM), Holm-corrected. $^{*}p<0.05$, $^{**}p<0.01$, $^{***}p<0.001$.}
+\caption{Paired comparison of each method against the Regular RAG baseline (Holm-corrected). $^{*}p<0.05$, $^{**}p<0.01$, $^{***}p<0.001$.}
 \label{tab:significance}
 \begin{tabular}{|l|l|c|c|c|c|c|}
 \hline
@@ -653,7 +613,7 @@ Table~\ref{tab:time_performance_detailed} reports the time--performance trade-of
 \begin{table}[t]
 \centering
 \small
-\caption{Time--performance analysis by dataset: mean wall-clock latency per question (s, $\pm$ std), Answer F1 (\%), and efficiency (F1 points per second). Best F1 and best efficiency per dataset in bold.}
+\caption{Time--performance trade-off by dataset: mean latency per question (s, $\pm$ std), Answer F1 (\%), and efficiency (F1 per second). Best per dataset in bold.}
 \label{tab:time_performance_detailed}
 \begin{tabular}{|l|l|c|c|c|}
 \hline

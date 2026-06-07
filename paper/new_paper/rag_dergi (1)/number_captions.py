@@ -1,22 +1,24 @@
 #!/usr/bin/env python3
-"""Post-process the pandoc-generated .docx to format table/figure captions to the
-Gazi template: prepend a BOLD "Table N." / "Figure N." label and apply the
-template caption styles ("11-Tab Caption" / "09-Fig Caption", 11pt italic centered).
-Captions are matched by text prefix in document order. Usage: python number_captions.py <docx>."""
+"""Post-process the pandoc-generated .docx:
+ 1. Format table/figure captions to the Gazi template: bold "Table N."/"Figure N."
+    label + the template caption styles ("11-Tab Caption" / "09-Fig Caption").
+ 2. Give every data table full single borders and fit it to the page width
+    (pandoc emits borderless, auto-width tables). Figure image tables are skipped.
+Usage: python number_captions.py <docx>."""
 import sys
 from docx import Document
+from docx.oxml import OxmlElement
+from docx.oxml.ns import qn
 
-# (caption-text prefix, kind) in document order
+# (caption-text prefix, kind) in document order  (Tables 1-6, Figures 1-2)
 CAPS = [
     ("Example reasoning chains", "Figure"),
     ("Comparison of the evaluation datasets", "Table"),
-    ("Shared experimental configuration", "Table"),
-    ("Implementation status of each method", "Table"),
     ("Model comparison (Gemma", "Table"),
     ("Answer quality across datasets", "Table"),
-    ("Paired significance versus", "Table"),
+    ("Paired comparison of each method", "Table"),
     ("Precision/recall trade-offs", "Figure"),
-    ("Time", "Table"),  # "Time-performance analysis" (en-dash)
+    ("Time", "Table"),  # "Time-performance trade-off" (en-dash)
     ("Representative cases where CRAG", "Table"),
 ]
 STYLE = {"Table": "11-Tab Caption", "Figure": "09-Fig Caption"}
@@ -24,14 +26,41 @@ STYLE = {"Table": "11-Tab Caption", "Figure": "09-Fig Caption"}
 
 def add_bold_label(p, label):
     runs = list(p.runs)
-    new = p.add_run(label)          # appended at end
+    new = p.add_run(label)
     new.bold = True
-    if runs:                        # move it before the first existing run
+    if runs:
         runs[0]._r.addprevious(new._r)
+
+
+def _set(tblPr, tag, **attrs):
+    for e in tblPr.findall(qn("w:" + tag)):
+        tblPr.remove(e)
+    el = OxmlElement("w:" + tag)
+    for k, v in attrs.items():
+        el.set(qn("w:" + k), v)
+    tblPr.append(el)
+    return el
+
+
+def format_table(t):
+    tblPr = t._element.tblPr
+    _set(tblPr, "tblW", w="5000", type="pct")          # fit to page width
+    borders = _set(tblPr, "tblBorders")
+    for edge in ("top", "left", "bottom", "right", "insideH", "insideV"):
+        e = OxmlElement("w:" + edge)
+        for k, v in (("val", "single"), ("sz", "4"), ("space", "0"), ("color", "auto")):
+            e.set(qn("w:" + k), v)
+        borders.append(e)
+    _set(tblPr, "tblLayout", type="autofit")
+
+
+def has_image(t):
+    return len(t._element.findall(".//" + qn("w:drawing"))) > 0
 
 
 def main(path):
     d = Document(path)
+    # captions
     idx = tN = fN = 0
     applied = []
     for p in d.paragraphs:
@@ -39,21 +68,27 @@ def main(path):
             break
         txt = p.text.strip()
         pref, kind = CAPS[idx]
-        if (txt.startswith(pref) and (pref != "Time" or "performance analysis" in txt)
+        if (txt.startswith(pref) and (pref != "Time" or "performance" in txt)
                 and not txt.startswith(("Table ", "Figure "))):
+            label = f"Table {tN + 1}. " if kind == "Table" else f"Figure {fN + 1}. "
             if kind == "Table":
-                tN += 1; label = f"Table {tN}. "
+                tN += 1
             else:
-                fN += 1; label = f"Figure {fN}. "
+                fN += 1
             add_bold_label(p, label)
             try:
                 p.style = d.styles[STYLE[kind]]
             except KeyError:
                 pass
-            applied.append(label + txt[:35])
+            applied.append(label + txt[:32])
             idx += 1
+    # table borders + width (skip figure-image tables)
+    nb = 0
+    for t in d.tables:
+        if not has_image(t):
+            format_table(t); nb += 1
     d.save(path)
-    print(f"Formatted {len(applied)} captions ({tN} tables, {fN} figures).")
+    print(f"Formatted {len(applied)} captions ({tN} tables, {fN} figures); bordered {nb} data tables.")
     if idx < len(CAPS):
         print(f"WARNING: {len(CAPS) - idx} expected captions not matched.")
 

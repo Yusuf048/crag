@@ -58,6 +58,30 @@ def has_image(t):
     return len(t._element.findall(".//" + qn("w:drawing"))) > 0
 
 
+def style_references(d):
+    """Add a 'REFERENCES' heading and apply the '13-Ref List' style to the
+    bibliography (the trailing block after the conflict-of-interest statement)."""
+    paras = d.paragraphs
+    anchor = next((i for i, p in enumerate(paras)
+                   if p.text.strip().startswith("The authors declare no conflict")), None)
+    if anchor is None:
+        return 0
+    start = next((i for i in range(anchor + 1, len(paras)) if paras[i].text.strip()), None)
+    if start is None:
+        return 0
+    if paras[start].text.strip() != "REFERENCES":
+        paras[start].insert_paragraph_before("REFERENCES", style="Heading 1")
+    n = 0
+    for p in paras[start:]:
+        if p.text.strip() and p.text.strip() != "REFERENCES":
+            try:
+                p.style = d.styles["13-Ref List"]
+            except KeyError:
+                pass
+            n += 1
+    return n
+
+
 def main(path):
     d = Document(path)
     # captions
@@ -87,8 +111,10 @@ def main(path):
     for t in d.tables:
         if not has_image(t):
             format_table(t); nb += 1
+    nr = style_references(d)
     d.save(path)
-    print(f"Formatted {len(applied)} captions ({tN} tables, {fN} figures); bordered {nb} data tables.")
+    print(f"Formatted {len(applied)} captions ({tN} tables, {fN} figures); "
+          f"bordered {nb} data tables; styled {nr} reference entries.")
     if idx < len(CAPS):
         print(f"WARNING: {len(CAPS) - idx} expected captions not matched.")
 

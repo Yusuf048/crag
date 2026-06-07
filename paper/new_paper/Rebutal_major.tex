@@ -33,7 +33,7 @@
 
 \vspace{0.5em}
 
-\noindent We thank the editor and both reviewers for their careful and constructive feedback. We have revised the manuscript thoroughly in response to every comment. The most substantial additions are: (i) a new \emph{Implementation, Configuration, and Reproducibility} subsection with a full configuration table and an explicit statement of how each method was re-implemented; (ii) a corrected time--performance table reporting \emph{measured} per-question latency and efficiency ratios (the previous Table~4 inadvertently duplicated Table~3); (iii) bootstrap 95\% confidence intervals and paired significance tests (Wilcoxon, McNemar) with effect sizes; and (iv) a qualitative analysis with worked examples. We also removed HyDE from the study to keep the scope strictly post-retrieval, corrected all figure/table cross-references and equations, and standardized the references. Below we respond to each comment in turn; manuscript locations refer to the revised version. Changes in the manuscript are summarized per comment.
+\noindent We thank the editor and both reviewers for their careful and constructive feedback. We have revised the manuscript thoroughly in response to every comment. The most substantial additions are: (i) a new \emph{Implementation, Configuration, and Reproducibility} subsection giving the full configuration and an explicit statement of how each method was re-implemented (reported in prose to avoid an excess of tables); (ii) a corrected time--performance table reporting \emph{measured} per-question latency and efficiency ratios (the previous Table~4 inadvertently duplicated Table~3); (iii) bootstrap 95\% confidence intervals and paired significance tests (Wilcoxon, McNemar) with effect sizes; and (iv) a qualitative analysis with worked examples. We also removed HyDE from the study to keep the scope strictly post-retrieval, corrected all figure/table cross-references and equations, and standardized the references. Below we respond to each comment in turn; manuscript locations refer to the revised version. Changes in the manuscript are summarized per comment.
 
 \vspace{1em}
 
@@ -60,7 +60,7 @@ Thank you for catching this. The root cause was that the journal masthead image 
 The source or rationale for the "Difficulty" classification given in Table 1 should be explained.
 
 \reply{R1}{3}
-We have clarified this in the caption of Table~1. The ``Difficulty'' label now reflects two stated criteria: (i) dataset design (number of hops, the question-type taxonomy, and resistance to reasoning shortcuts, as reported by the original dataset papers) and (ii) the empirical mean Answer F1 across all methods in our experiments (HotpotQA 27.6\%, MuSiQue 19.2\%, 2WikiMultihopQA 7.6\%). To make the labels consistent with this empirical ordering, 2WikiMultihopQA is now labelled ``Very High'' (it is the hardest in our suite), MuSiQue ``High'', and HotpotQA ``Moderate''.
+We have clarified this in the caption of Table~1 and the results discussion (Section~5.5). The ``Difficulty'' label now reflects two stated criteria: (i) dataset design (number of hops, the question-type taxonomy, and resistance to reasoning shortcuts, as reported by the original dataset papers) and (ii) the empirical mean Answer F1 across all methods in our experiments (HotpotQA 27.6\%, MuSiQue 19.2\%, 2WikiMultihopQA 7.6\%; Section~5.5). To make the labels consistent with this empirical ordering, 2WikiMultihopQA is now labelled ``Very High'' (it is the hardest in our suite), MuSiQue ``High'', and HotpotQA ``Moderate''.
 
 \vspace{0.75em}
 
@@ -68,7 +68,7 @@ We have clarified this in the caption of Table~1. The ``Difficulty'' label now r
 Detailed information regarding the reproducibility of the experiments should be provided.
 
 \reply{R1}{4}
-We added a dedicated subsection, \emph{Implementation, Configuration, and Reproducibility} (Section~5.3), summarizing the full shared configuration in Table~2 (embedding model, vector store, chunk size and overlap, retrieval depth, per-method compression settings, generation temperatures, evaluation sample size, hardware, and the runtime-measurement method). We also state honestly that no global random seed was fixed at inference time, explain the resulting (small) sampling variance for the temperature-0.3 compression methods, and note that all confidence intervals and significance tests are computed over per-question scores with a fixed analysis seed. Please also see our reply to R1.9.
+We added a dedicated subsection, \emph{Implementation, Configuration, and Reproducibility} (Section~5.3), stating the full shared configuration in prose (embedding model, vector store, chunk size and overlap, retrieval depth, per-method compression settings, generation temperatures, evaluation sample size, hardware, and the runtime-measurement method). We also state honestly that no global random seed was fixed at inference time, explain the resulting (small) sampling variance for the temperature-0.3 compression methods, and note that all confidence intervals and significance tests are computed over per-question scores with a fixed analysis seed. Please also see our reply to R1.9.
 
 \vspace{0.75em}
 
@@ -76,7 +76,7 @@ We added a dedicated subsection, \emph{Implementation, Configuration, and Reprod
 Were AutoCompressor, RECOMP, CompAct, and CRAG used in their original forms or as re-implemented variants? This must be clarified.
 
 \reply{R1}{5}
-This is an important point and we have addressed it explicitly. All five pipelines are our own re-implementations under a shared, off-the-shelf (non-finetuned) backbone, not the authors' original released systems; this is now stated and summarized in Table~3. Two consequences are highlighted in the text: (i) because our deployment scenario forbids finetuning, ``AutoCompressor'' here denotes an accumulative \emph{text-level} segment-summarization re-implementation driven by the shared generator rather than the original learned soft-prompt (summary-vector) model, and CompAct likewise uses the shared generator rather than its finetuned compressor; (ii) RECOMP's extractive step uses a general-purpose sentence encoder (all-MiniLM-L6-v2) in place of the original trained dual-encoder. We accordingly reframed the method description (Section~5.2, including the corrected equation) and the conclusions to refer to compression \emph{strategies} realized with off-the-shelf components, and we list evaluation of the native latent-compression models as future work.
+This is an important point and we have addressed it explicitly. All five pipelines are our own re-implementations under a shared, off-the-shelf (non-finetuned) backbone, not the authors' original released systems; this is now stated explicitly in the Implementation subsection (Section~5.3). Two consequences are highlighted in the text: (i) because our deployment scenario forbids finetuning, ``AutoCompressor'' here denotes an accumulative \emph{text-level} segment-summarization re-implementation driven by the shared generator rather than the original learned soft-prompt (summary-vector) model, and CompAct likewise uses the shared generator rather than its finetuned compressor; (ii) RECOMP's extractive step uses a general-purpose sentence encoder (all-MiniLM-L6-v2) in place of the original trained dual-encoder. We accordingly reframed the method description (Section~5.2, including the corrected equation) and the conclusions to refer to compression \emph{strategies} realized with off-the-shelf components, and we list evaluation of the native latent-compression models as future work.
 
 \vspace{0.75em}
 
@@ -84,7 +84,7 @@ This is an important point and we have addressed it explicitly. All five pipelin
 Authors are advised to elaborate on the experimental protocol, particularly by revising Table 4 with real-time/token data.
 
 \reply{R1}{6}
-Table~4 of the original submission unintentionally duplicated Table~3 and contained no timing data. We replaced it with a genuine time--performance table (now Table~7) reporting the \emph{measured} mean wall-clock latency per question (with standard deviation) and the efficiency ratio (F1 per second) for every method and dataset. Regarding tokens: exact input/output token counts were not logged during the original runs, so we report a transparent proxy (mean generated-answer length) and clearly state exact token accounting as a limitation, treating measured wall-clock latency as the primary efficiency metric. The experimental protocol itself is now detailed in Section~5.3 and Table~2.
+Table~4 of the original submission unintentionally duplicated Table~3 and contained no timing data. We replaced it with a genuine time--performance table (now Table~5) reporting the \emph{measured} mean wall-clock latency per question (with standard deviation) and the efficiency ratio (F1 per second) for every method and dataset. Regarding tokens: exact input/output token counts were not logged during the original runs, so we report a transparent proxy (mean generated-answer length) and clearly state exact token accounting as a limitation, treating measured wall-clock latency as the primary efficiency metric. The experimental protocol itself is now detailed in Section~5.3.
 
 \vspace{0.75em}
 
@@ -92,7 +92,7 @@ Table~4 of the original submission unintentionally duplicated Table~3 and contai
 Dataset descriptions are appropriate; however, the number of samples used in the experiment should be provided.
 
 \reply{R1}{7}
-We now state the evaluation sample size explicitly and repeatedly: a fixed set of \textbf{200 questions per dataset} (reported in the abstract, in Section~5, in the caption of Table~1, and in the caption of the main results table, Table~5). The ``Size (Q)'' column of Table~1 is clarified to denote the full benchmark size, as distinct from our evaluation sample.
+We now state the evaluation sample size explicitly and repeatedly: a fixed set of \textbf{200 questions per dataset} (reported in the abstract, in Section~5, in the caption of Table~1, and in the caption of the main results table, Table~3). The ``Size (Q)'' column of Table~1 is clarified to denote the full benchmark size, as distinct from our evaluation sample.
 
 \vspace{0.75em}
 
@@ -100,7 +100,7 @@ We now state the evaluation sample size explicitly and repeatedly: a fixed set o
 Standard deviation, confidence interval, or at least bootstrap confidence interval should be provided alongside the mean values. Otherwise, it will remain unclear whether small differences are significant.
 
 \reply{R1}{8}
-We added both. The main results table (Table~5) now reports Answer~F1 with bootstrap 95\% confidence intervals (10{,}000 resamples). In addition, a new significance table (Table~6) reports, for each method versus the Regular RAG baseline on the same questions, the paired difference in F1, Cohen's $d$ and Cliff's $\delta$ effect sizes, and Holm-corrected $p$-values from paired Wilcoxon signed-rank tests (F1) and McNemar tests (EM). The accompanying text now interprets which differences are statistically reliable and notes that effect sizes are small-to-medium, so small differences are not over-interpreted.
+We added both. The main results table (Table~3) now reports Answer~F1 with bootstrap 95\% confidence intervals (10{,}000 resamples). In addition, a new significance table (Table~4) reports, for each method versus the Regular RAG baseline on the same questions, the paired difference in F1, Cohen's $d$ and Cliff's $\delta$ effect sizes, and Holm-corrected $p$-values from paired Wilcoxon signed-rank tests (F1) and McNemar tests (EM). The accompanying text now interprets which differences are statistically reliable and notes that effect sizes are small-to-medium, so small differences are not over-interpreted.
 
 \vspace{0.75em}
 
@@ -108,7 +108,7 @@ We added both. The main results table (Table~5) now reports Answer~F1 with boots
 The Experiments section should be detailed. More information should be provided about experimental details, application parameters, and hardware. The number of samples taken from the dataset, random seed, prompt templates, chunk size, overlap, top-k, temperature, max token, hardware, and runtime measurement method should be clearly stated.
 
 \reply{R1}{9}
-All of these are now specified in Section~5.3 and Table~2: chunk size (250 tokens) and overlap (0); retrieval depth (top-$k=8$, shared); per-method settings (RECOMP top-5 sentences; AutoCompressor 512-word segments with $\sim$50-word accumulated summaries; CompAct completeness-gated iteration); generation temperatures (0.0 for the baseline and CRAG, 0.3 for the compression steps); embedding model (nomic-embed-text-v1.5) and vector store (ChromaDB); generator (gpt-oss-20b via LM~Studio); sample size (200/dataset); hardware (Apple~M4~Pro, 12~cores, 24\,GB RAM, macOS); and the runtime-measurement method (end-to-end wall-clock seconds per question, averaged over the 200 questions). We also state that no global inference seed was fixed and explain how we quantify the resulting variance. Representative prompt templates (generation, document grading, compression) are described in the text.
+All of these are now specified in Section~5.3: chunk size (250 tokens) and overlap (0); retrieval depth (top-$k=8$, shared); per-method settings (RECOMP top-5 sentences; AutoCompressor 512-word segments with $\sim$50-word accumulated summaries; CompAct completeness-gated iteration); generation temperatures (0.0 for the baseline and CRAG, 0.3 for the compression steps); embedding model (nomic-embed-text-v1.5) and vector store (ChromaDB); generator (gpt-oss-20b via LM~Studio); sample size (200/dataset); hardware (Apple~M4~Pro, 12~cores, 24\,GB RAM, macOS); and the runtime-measurement method (end-to-end wall-clock seconds per question, averaged over the 200 questions). We also state that no global inference seed was fixed and explain how we quantify the resulting variance. Representative prompt templates (generation, document grading, compression) are described in the text.
 
 \vspace{0.75em}
 
@@ -124,7 +124,7 @@ We agree this was inconsistent. HyDE is a \emph{pre-retrieval} (query-side) tech
 Table 4 is presented as a time-performance analysis; however, it repeats the same metrics as Table 3.
 
 \reply{R1}{11}
-Correct, and we apologize for the error. The duplicated table has been replaced by a true time--performance analysis (Table~7) containing measured latency (mean~$\pm$~std), Answer~F1, and the F1/Time efficiency ratio per method and dataset. The accompanying discussion now reports concrete latencies (e.g., RECOMP 2.4--2.8\,s vs.\ the 3.0--3.1\,s baseline; CRAG 14--17\,s with high variance from its web-search fallback).
+Correct, and we apologize for the error. The duplicated table has been replaced by a true time--performance analysis (Table~5) containing measured latency (mean~$\pm$~std), Answer~F1, and the F1/Time efficiency ratio per method and dataset. The accompanying discussion now reports concrete latencies (e.g., RECOMP 2.4--2.8\,s vs.\ the 3.0--3.1\,s baseline; CRAG 14--17\,s with high variance from its web-search fallback).
 
 \vspace{0.75em}
 
@@ -132,7 +132,7 @@ Correct, and we apologize for the error. The duplicated table has been replaced 
 The conclusion section makes rather bold generalizations. These generalizations should be made carefully. Furthermore, the claim that "synthesizing from clean context matters more than coverage" should be supported by example analysis.
 
 \reply{R1}{12}
-We have tempered the conclusions throughout. Claims are now explicitly scoped to non-finetuned, off-the-shelf generators with a fixed retrieval budget and $n=200$ questions, are tied to the measured effect sizes (Cohen's $d \leq 0.53$), and are accompanied by a new \emph{Limitations} paragraph. We also softened the CRAG claim to reflect the data (CRAG fails to improve over the baseline on two of three datasets but does help on 2WikiMultihopQA). To support the ``clean context matters more than coverage'' statement, we added a Qualitative Analysis subsection (Table~8) with worked examples in which CRAG discards a bridge passage and either abstains or fabricates an answer, while RECOMP and AutoCompressor, operating on the same retrieved set, answer correctly.
+We have tempered the conclusions throughout. Claims are now explicitly scoped to non-finetuned, off-the-shelf generators with a fixed retrieval budget and $n=200$ questions, are tied to the measured effect sizes (Cohen's $d \leq 0.53$), and are accompanied by a new \emph{Limitations} paragraph. We also softened the CRAG claim to reflect the data (CRAG fails to improve over the baseline on two of three datasets but does help on 2WikiMultihopQA). To support the ``clean context matters more than coverage'' statement, we added a Qualitative Analysis subsection (Table~6) with worked examples in which CRAG discards a bridge passage and either abstains or fabricates an answer, while RECOMP and AutoCompressor, operating on the same retrieved set, answer correctly.
 
 % ============================================================
 \reviewer{Reviewer-2}
@@ -141,7 +141,7 @@ We have tempered the conclusions throughout. Claims are now explicitly scoped to
 The experimental setup lacks sufficient detail for reproducibility.
 
 \reply{R2}{1}
-We added a full reproducibility subsection (Section~5.3) and a configuration table (Table~2) covering retrieval, chunking, embeddings, the generator, per-method settings, temperatures, hardware, sample size, the seed situation, and the runtime-measurement method. Details are enumerated in our reply to R1.9.
+We added a full reproducibility subsection (Section~5.3) covering retrieval, chunking, embeddings, the generator, per-method settings, temperatures, hardware, sample size, the seed situation, and the runtime-measurement method. Details are enumerated in our reply to R1.9.
 
 \vspace{0.75em}
 
@@ -149,7 +149,7 @@ We added a full reproducibility subsection (Section~5.3) and a configuration tab
 The manuscript reports performance differences among methods but does not establish whether the differences are statistically significant. Confidence intervals, Paired significance tests
 
 \reply{R2}{2}
-We now provide bootstrap 95\% confidence intervals for F1 (Table~5) and a dedicated significance analysis (Table~6) using \emph{paired} tests on shared questions: Wilcoxon signed-rank for F1 and McNemar for exact match, with Holm correction for multiple comparisons and Cohen's $d$/Cliff's $\delta$ effect sizes. The results show both compression methods significantly outperform the baseline on all datasets ($p<0.01$), whereas CRAG does not consistently differ from it.
+We now provide bootstrap 95\% confidence intervals for F1 (Table~3) and a dedicated significance analysis (Table~4) using \emph{paired} tests on shared questions: Wilcoxon signed-rank for F1 and McNemar for exact match, with Holm correction for multiple comparisons and Cohen's $d$/Cliff's $\delta$ effect sizes. The results show both compression methods significantly outperform the baseline on all datasets ($p<0.01$), whereas CRAG does not consistently differ from it.
 
 \vspace{0.75em}
 
@@ -165,7 +165,7 @@ We now clearly distinguish the full benchmark size (Table~1, ``Size (Q)'') from 
 The manuscript repeatedly discusses latency and efficiency trade-offs but does not provide the actual runtime measurements used to compute efficiency ratios.
 
 \reply{R2}{4}
-The actual measurements are now reported in Table~7 (mean wall-clock latency per question with standard deviation) together with the F1/Time efficiency ratios computed from them. The measurement methodology (end-to-end per-question wall-clock time, averaged over 200 questions on the stated hardware) is described in Section~5.3.
+The actual measurements are now reported in Table~5 (mean wall-clock latency per question with standard deviation) together with the F1/Time efficiency ratios computed from them. The measurement methodology (end-to-end per-question wall-clock time, averaged over 200 questions on the stated hardware) is described in Section~5.3.
 
 \vspace{0.75em}
 
@@ -173,7 +173,7 @@ The actual measurements are now reported in Table~7 (mean wall-clock latency per
 Table 4 is labeled as a "Detailed time-performance analysis" but appears to duplicate the results already presented in Table 3. No timing information is shown.
 
 \reply{R2}{5}
-Fixed; the duplicated table has been replaced by a genuine time--performance table with measured latency and efficiency (now Table~7). See our reply to R1.11.
+Fixed; the duplicated table has been replaced by a genuine time--performance table with measured latency and efficiency (now Table~5). See our reply to R1.11.
 
 \vspace{0.75em}
 
@@ -189,7 +189,7 @@ We removed HyDE from the study entirely, since it is a pre-retrieval technique o
 The manuscript would benefit from qualitative analysis.
 
 \reply{R2}{7}
-We added a Qualitative Analysis subsection (Section~5.5) with Table~8, presenting representative cases where CRAG fails (by discarding bridge evidence and then abstaining or hallucinating) while RECOMP and AutoCompressor succeed on the same retrieved context. This illustrates the mechanism behind the quantitative results.
+We added a Qualitative Analysis subsection (Section~5.5) with Table~6, presenting representative cases where CRAG fails (by discarding bridge evidence and then abstaining or hallucinating) while RECOMP and AutoCompressor succeed on the same retrieved context. This illustrates the mechanism behind the quantitative results.
 
 \vspace{0.75em}
 

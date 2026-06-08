@@ -58,6 +58,50 @@ def has_image(t):
     return len(t._element.findall(".//" + qn("w:drawing"))) > 0
 
 
+import re
+
+BACKMATTER = {"AUTHOR CONTRIBUTIONS", "ACKNOWLEDGEMENT", "ACKNOWLEDGEMENTS",
+              "CONFLICT OF INTEREST", "REFERENCES", "DATA AVAILABILITY"}
+
+
+def _set_heading(p, text):
+    """Replace the heading text with a single English-tagged run (literal case,
+    so Word's Turkish all-caps rule never turns 'i' into the dotted 'I')."""
+    for r in list(p.runs)[1:]:
+        r._element.getparent().remove(r._element)
+    if not p.runs:
+        p.add_run("")
+    run = p.runs[0]
+    run.text = text
+    rPr = run._element.get_or_add_rPr()
+    lang = rPr.find(qn("w:lang"))
+    if lang is None:
+        lang = OxmlElement("w:lang")
+        rPr.append(lang)
+    lang.set(qn("w:val"), "en-US")
+
+
+def format_headings(d):
+    """Number section headings (1., 1.1., …) and uppercase Heading 1 to match the
+    Gazi template; back-matter headings stay uppercase but unnumbered."""
+    h1 = h2 = n = 0
+    for p in d.paragraphs:
+        sn = p.style.name if p.style else ""
+        t = re.sub(r"^\d+(\.\d+)*\.?\s*", "", p.text.strip())  # strip any existing number
+        if sn == "Heading 1":
+            if t.upper() in BACKMATTER:
+                _set_heading(p, t.upper())
+            else:
+                h1 += 1; h2 = 0
+                _set_heading(p, f"{h1}. {t.upper()}")
+            n += 1
+        elif sn == "Heading 2" and h1:
+            h2 += 1
+            _set_heading(p, f"{h1}.{h2}. {t}")
+            n += 1
+    return n
+
+
 def style_references(d):
     """Add a 'REFERENCES' heading and apply the '13-Ref List' style to the
     bibliography (the trailing block after the conflict-of-interest statement)."""
@@ -112,9 +156,10 @@ def main(path):
         if not has_image(t):
             format_table(t); nb += 1
     nr = style_references(d)
+    nh = format_headings(d)
     d.save(path)
     print(f"Formatted {len(applied)} captions ({tN} tables, {fN} figures); "
-          f"bordered {nb} data tables; styled {nr} reference entries.")
+          f"bordered {nb} data tables; styled {nr} reference entries; numbered {nh} headings.")
     if idx < len(CAPS):
         print(f"WARNING: {len(CAPS) - idx} expected captions not matched.")
 

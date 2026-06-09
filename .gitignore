@@ -76,6 +76,7 @@ musique/*.json
 *.tmp
 *.temp
 musique/
+2wikimultihopqa/
 
 # Word lock files & generated docx build intermediates
 paper/new_paper/~$*.docx

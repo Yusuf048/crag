@@ -14,6 +14,7 @@ import numpy as np
 from pathlib import Path
 from typing import Dict, List, Any, Optional
 import matplotlib.pyplot as plt
+import matplotlib
 import pickle
 from tqdm import tqdm
 
@@ -774,6 +775,7 @@ class SimplifiedComparison:
 
         # Setup style
         plt.style.use('seaborn-v0_8-darkgrid')
+        matplotlib.rc('font', family='Times New Roman')
 
         # 1. Performance comparison bar chart
         fig, axes = plt.subplots(2, 3, figsize=(15, 10))

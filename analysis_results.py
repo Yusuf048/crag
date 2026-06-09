@@ -12,6 +12,7 @@ Methods: CRAG, CompAct, Regular RAG, RECOMP, AutoCompressor, (HyDE)
 import pandas as pd
 import numpy as np
 import matplotlib.pyplot as plt
+import matplotlib
 import seaborn as sns
 from pathlib import Path
 from scipy import stats
@@ -20,6 +21,7 @@ warnings.filterwarnings('ignore')
 
 # Set publication-quality plot style
 plt.style.use('seaborn-v0_8-whitegrid')
+matplotlib.rc('font', family='Times New Roman')
 plt.rcParams.update({
     'font.size': 11,
     'axes.labelsize': 12,
@@ -108,8 +110,8 @@ def create_summary_table(results: dict, output_dir: Path) -> pd.DataFrame:
 def create_main_metrics_table(results: dict, output_dir: Path) -> pd.DataFrame:
     """Create the main comparison table for the paper."""
 
-    # Primary metrics for paper
-    metrics = ['answer_em', 'answer_f1', 'bleu_4', 'rouge_l_f', 'sacrebleu', 'bert_score']
+    # Primary metrics for paper (removed bleu_4, keeping sacrebleu as the standardized version)
+    metrics = ['answer_em', 'answer_f1', 'rouge_l_f', 'sacrebleu', 'bert_score']
 
     # Build combined dataframe
     rows = []
@@ -125,12 +127,12 @@ def create_main_metrics_table(results: dict, output_dir: Path) -> pd.DataFrame:
                 std_val = method_df[metric].std()
                 row[f'{metric}_mean'] = mean_val
                 row[f'{metric}_std'] = std_val
-                # Format for paper: mean ± std
-                if metric in ['answer_em', 'answer_f1']:
-                    row[metric] = f"{mean_val*100:.1f}"  # Percentage
-                elif metric == 'sacrebleu':
-                    row[metric] = f"{mean_val:.2f}"
+                # Format for paper
+                if metric == 'sacrebleu':
+                    # SacreBLEU is already 0-100, show as percentage
+                    row[metric] = f"{mean_val:.1f}"
                 else:
+                    # EM, F1, ROUGE-L, BERTScore are 0-1, show as decimals
                     row[metric] = f"{mean_val:.3f}"
             rows.append(row)
 
@@ -144,7 +146,7 @@ def create_main_metrics_table(results: dict, output_dir: Path) -> pd.DataFrame:
             continue
         dataset_rows = combined_df[combined_df['Dataset'] == DATASET_NAMES.get(dataset_name, dataset_name)]
         for _, row in dataset_rows.iterrows():
-            latex_row = f"{row['Dataset']} & {row['Method']} & {row['answer_em']} & {row['answer_f1']} & {row['bleu_4']} & {row['rouge_l_f']} & {row['sacrebleu']} & {row['bert_score']} \\\\"
+            latex_row = f"{row['Dataset']} & {row['Method']} & {row['answer_em']} & {row['answer_f1']} & {row['rouge_l_f']} & {row['sacrebleu']} & {row['bert_score']} \\\\"
             latex_rows.append(latex_row)
 
     with open(output_dir / "table_main_latex.tex", 'w') as f:
@@ -152,9 +154,9 @@ def create_main_metrics_table(results: dict, output_dir: Path) -> pd.DataFrame:
         f.write("\\centering\n")
         f.write("\\caption{Performance comparison across datasets and methods}\n")
         f.write("\\label{tab:main_results}\n")
-        f.write("\\begin{tabular}{llcccccc}\n")
+        f.write("\\begin{tabular}{llccccc}\n")
         f.write("\\toprule\n")
-        f.write("Dataset & Method & EM (\\%) & F1 (\\%) & BLEU-4 & ROUGE-L & SacreBLEU & BERTScore \\\\\n")
+        f.write("Dataset & Method & EM & F1 & ROUGE-L & SacreBLEU (\\%) & BERTScore \\\\\n")
         f.write("\\midrule\n")
         for row in latex_rows:
             f.write(row + "\n")
@@ -391,15 +393,15 @@ def plot_precision_recall_tradeoff(results: dict, output_dir: Path):
 
     for dataset_name, df in results.items():
         # Larger figure for better text scaling in paper
-        fig, ax = plt.subplots(figsize=(6, 5))
+        fig, ax = plt.subplots(figsize=(8, 7))
 
         # Set font sizes for 11pt paper compatibility (at 0.49\textwidth)
-        # These will appear ~11pt when scaled to half page width
-        TITLE_SIZE = 16
-        LABEL_SIZE = 14
-        TICK_SIZE = 12
-        ANNOTATION_SIZE = 11
-        LEGEND_SIZE = 11
+        # Larger sizes to appear readable when scaled to half page width
+        TITLE_SIZE = 22
+        LABEL_SIZE = 20
+        TICK_SIZE = 16
+        ANNOTATION_SIZE = 16
+        LEGEND_SIZE = 14
 
         precisions = []
         recalls = []
@@ -421,36 +423,40 @@ def plot_precision_recall_tradeoff(results: dict, output_dir: Path):
             points.append((recall, precision, method))
 
             ax.scatter(recall, precision,
-                      s=200,  # Larger markers
+                      s=300,  # Larger markers
                       color=METHOD_COLORS.get(method, '#95a5a6'),
                       label=method_display_names.get(method, method),
                       edgecolors='black',
-                      linewidths=1.5,
+                      linewidths=2,
                       zorder=5)
 
         # Second pass: add labels with collision avoidance
         for i, (recall, precision, method) in enumerate(points):
-            # Default offset
+            # Default offset (to the right)
             offset_x, offset_y = 8, 8
+            ha = 'left'  # horizontal alignment
 
             # Check for nearby points and adjust offset
             for j, (other_recall, other_precision, other_method) in enumerate(points):
                 if i == j:
                     continue
-                # Check if points are close (within 3% of each axis)
-                if abs(recall - other_recall) < 3 and abs(precision - other_precision) < 3:
-                    # Adjust based on relative position
-                    if precision <= other_precision:
-                        offset_y = -18  # Place below
+                # Check if points are close (within 10% of each axis to account for long labels)
+                if abs(recall - other_recall) < 10 and abs(precision - other_precision) < 10:
+                    # Use left/right positioning to avoid overlap
+                    if recall <= other_recall:
+                        offset_x = -8  # Place to the left
+                        ha = 'right'
                     else:
-                        offset_y = 12  # Place above
+                        offset_x = 8  # Place to the right
+                        ha = 'left'
 
             display_name = method_display_names.get(method, method)
             ax.annotate(display_name, (recall, precision),
                        textcoords="offset points",
                        xytext=(offset_x, offset_y),
                        fontsize=ANNOTATION_SIZE,
-                       fontweight='medium')
+                       fontweight='medium',
+                       ha=ha)
 
         ax.set_xlabel('Recall (%)', fontsize=LABEL_SIZE, fontweight='medium')
         ax.set_ylabel('Precision (%)', fontsize=LABEL_SIZE, fontweight='medium')

@@ -19,3 +19,23 @@
 - **Code:** `cleanCode/rear_integration_module*.py` already wires `cwyoon99_-_compact-7b`
   (GGUF path noted in source: `RichardErkhov/cwyoon99_-_CompAct-7b-gguf/CompAct-7b.Q4_K_S.gguf`).
 - **If run:** update the qualitative sentence in §5.3 + reply R1.5 with the measured result.
+
+## 2. Generation-variance repeatability check (optional; would harden the "no inference seed" limitation)
+
+- **What:** Re-run the 200-question evaluation ~3–5× for the **temperature-0.3 methods only**
+  (AutoCompressor, RECOMP, CompAct) on one dataset (HotpotQA is cheapest). Baseline and CRAG
+  run at temperature 0 (deterministic) — no need to rerun them. Report run-to-run mean F1/EM
+  and the standard deviation across reps, or simply confirm the rankings are stable.
+- **Why:** The bootstrap CIs (`revision_stats.py` `boot_ci`, seed 42, 10,000 resamples)
+  capture only **question-sampling** variance — they resample one fixed set of saved
+  predictions and therefore cannot see **generation** randomness. Because no global inference
+  seed was fixed and the compression methods generate at temperature 0.3, their reported
+  numbers are a single stochastic draw. A few reruns would measure that variance directly and
+  convert the Limitations admission ("we didn't seed, so there is variance") into a measured
+  claim ("the variance is small relative to the gaps").
+- **Note:** This does **not** replace the bootstrap — reruns stack on top of it. Table 4 CIs
+  stay as-is even if this is run.
+- **Cost:** ~200 q × 3 stochastic methods × 3–5 reps ≈ several thousand LLM calls; only worth
+  running if a reviewer presses on reproducibility / the unseeded-generation point.
+- **Status (2026-06-13):** not run. The limitation is currently disclosed honestly in §5.3 /
+  the Limitations paragraph.

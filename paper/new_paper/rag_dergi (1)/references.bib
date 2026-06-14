@@ -7,7 +7,7 @@
 
 @inproceedings{lewis2020rag,
   title={Retrieval-augmented generation for knowledge-intensive {NLP} tasks},
-  author={Lewis, Patrick and Perez, Ethan and Piktus, Aleksandra and Petroni, Fabio and Karpukhin, Vladimir and Goyal, Naman and K{\"u}ttler, Heinrich and Lewis, Mike and Yih, Wen-tau and Rockt{\"a}schel, Tim and others},
+  author={Lewis, Patrick and Perez, Ethan and Piktus, Aleksandra and Petroni, Fabio and Karpukhin, Vladimir and Goyal, Naman and K{\"u}ttler, Heinrich and Lewis, Mike and Yih, Wen-tau and Rockt{\"a}schel, Tim and Riedel, Sebastian and Kiela, Douwe},
   booktitle={Advances in Neural Information Processing Systems},
   volume={33},
   pages={9459--9474},
@@ -17,7 +17,8 @@
 @article{gao2023rag_survey,
   title={Retrieval-augmented generation for large language models: A survey},
   author={Gao, Yunfan and Xiong, Yun and Gao, Xinyu and Jia, Kangxiang and Pan, Jinliu and Bi, Yuxi and Dai, Yi and Sun, Jiawei and Wang, Haofen},
-  journal={arXiv preprint arXiv:2312.10997},
+  journal={arXiv},
+  doi={10.48550/arXiv.2312.10997},
   year={2023}
 }
 
@@ -76,7 +77,8 @@
 @article{yan2024crag,
   title={Corrective retrieval augmented generation},
   author={Yan, Shi-Qi and Gu, Jia-Chen and Zhu, Yun and Ling, Zhen-Hua},
-  journal={arXiv preprint arXiv:2401.15884},
+  journal={arXiv},
+  doi={10.48550/arXiv.2401.15884},
   year={2024}
 }
 
@@ -95,7 +97,7 @@
   year={2023}
 }
 
-@article{jiang2023flare,
+@inproceedings{jiang2023flare,
   title={Active retrieval augmented generation},
   author={Jiang, Zhengbao and Xu, Frank F and Gao, Luyu and Sun, Zhiqing and Liu, Qian and Dwivedi-Yu, Jane and Yang, Yiming and Callan, Jamie and Neubig, Graham},
   booktitle={Proceedings of the 2023 Conference on Empirical Methods in Natural Language Processing},
@@ -131,7 +133,7 @@
 
 % ----- Query Rewriting and Enhancement -----
 
-@article{gao2023hyde,
+@inproceedings{gao2023hyde,
   title={Precise zero-shot dense retrieval without relevance labels},
   author={Gao, Luyu and Ma, Xueguang and Lin, Jimmy and Callan, Jamie},
   booktitle={Proceedings of the 61st Annual Meeting of the Association for Computational Linguistics},
@@ -228,7 +230,8 @@
 @article{nogueira2019passage,
   title={Passage re-ranking with {BERT}},
   author={Nogueira, Rodrigo and Cho, Kyunghyun},
-  journal={arXiv preprint arXiv:1901.04085},
+  journal={arXiv},
+  doi={10.48550/arXiv.1901.04085},
   year={2019}
 }
 
@@ -298,13 +301,14 @@
 
 % ----- Related Works -----
 @misc{verma2024contextualcompressionsurvey,
-      title={Contextual Compression in Retrieval-Augmented Generation for Large Language Models: A Survey}, 
+      title={Contextual Compression in Retrieval-Augmented Generation for Large Language Models: A Survey},
       author={Sourav Verma},
+      journal={arXiv},
       year={2024},
       eprint={2409.13385},
       archivePrefix={arXiv},
       primaryClass={cs.CL},
-      url={https://arxiv.org/abs/2409.13385}, 
+      doi={10.48550/arXiv.2409.13385},
 }
 @inproceedings{zhang2025empirical,
   title={An Empirical Study on Prompt Compression for Large Language Models},
@@ -325,12 +329,12 @@
 }
 @inproceedings{guo2024enhancing,
   title={Enhancing {RAG} Efficiency with Adaptive Context Compression},
-  author={Guo, Yifan and Wang, Honglei and Yang, Min and Li, Yujia},
-  booktitle={Findings of the Association for Computational Linguistics: EMNLP 2024},
-  year={2024},
+  author={Guo, Shuyu and Zhang, Shuo and Ren, Zhaochun},
+  booktitle={Findings of the Association for Computational Linguistics: EMNLP 2025},
+  year={2025},
   publisher={Association for Computational Linguistics},
-  pages={1--15},
-  url={https://aclanthology.org/2024.findings-emnlp.1307}
+  pages={24061--24076},
+  url={https://aclanthology.org/2025.findings-emnlp.1307}
 }
 @article{Lietal2024,
   author  = {Li, Zongqian and Liu, Yinhong and Su, Yixuan and Collier, Nigel},
@@ -364,7 +368,7 @@
 }
 
 @article{liu2023lost,
-  author    = {Liu, N. F. and others},
+  author    = {Liu, Nelson F. and Lin, Kevin and Hewitt, John and Paranjape, Ashwin and Bevilacqua, Michele and Petroni, Fabio and Liang, Percy},
   title     = {Lost in the middle: How language models use long contexts},
   journal   = {Transactions of the Association for Computational Linguistics},
   volume    = {12},
@@ -383,7 +387,8 @@
 @article{wang2023filco,
   author    = {Wang, Z. and Araki, J. and Jiang, Z. and Parvez, M. R. and Neubig, G.},
   title     = {Learning to filter context for retrieval-augmented generation},
-  journal   = {arXiv preprint arXiv:2311.08377},
+  journal   = {arXiv},
+  doi       = {10.48550/arXiv.2311.08377},
   year      = {2023}
 }
 
@@ -391,13 +396,11 @@
   author    = {Ge, Tao and Hu, Jing and Wang, Lei and Wang, Xun and Chen, Si-Qing and Wei, Furu},
   title     = {In-context Autoencoder for Context Compression in a Large Language Model},
   booktitle = {Proceedings of the International Conference on Learning Representations (ICLR)},
-  year      = {2024},
-  eprint    = {2307.06945},
-  archivePrefix = {arXiv}
+  year      = {2024}
 }
 
 @inproceedings{cheng2024xrag,
-  author    = {Cheng, X. and others},
+  author    = {Cheng, Xin and Wang, Xun and Zhang, Xingxing and Ge, Tao and Chen, Si-Qing and Wei, Furu and Zhang, Huishuai and Zhao, Dongyan},
   title     = {xRAG: Extreme context compression for retrieval-augmented generation with one token},
   booktitle = {Advances in Neural Information Processing Systems (NeurIPS)},
   year      = {2024}
@@ -415,8 +418,9 @@
 }
 @article{cheng2025survey,
   title={A Survey on Knowledge-Oriented Retrieval-Augmented Generation},
-  author={Cheng, Mingyue and Luo, Yucong and Ouyang, Jie and Liu, Qi and others},
-  journal={arXiv preprint arXiv:2503.10677},
+  author={Cheng, Mingyue and Luo, Yucong and Ouyang, Jie and Liu, Qi and Liu, Huijie and Li, Li and Yu, Shuo and Zhang, Bohou and Cao, Jiawei and Ma, Jie and Wang, Daoyu and Chen, Enhong},
+  journal={arXiv},
+  doi={10.48550/arXiv.2503.10677},
   year={2025}
 }
 
